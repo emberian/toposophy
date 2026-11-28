@@ -28,4 +28,5 @@ Zero external dependencies (`edition = "2021"`):
 - [`src/consensus.rs`](src/consensus.rs): Attiya–Welch latency bounds, exact 3D ball piecewise/quartic spatial quorum solver, and `S0`–`S7` Causal Disunity calculator.
 - [`src/shortcuts.rs`](src/shortcuts.rs): Drashner architecture auditor, Hayward comm-gauge wormhole model, Weiszfeld 3D $k$-medians + Floyd–Warshall shortcut topology comparator (Star, 4-ary Tree, Degree-4 Expander), and Bellman–Ford chronology-protection foliation prover.
 - [`src/oracles.rs`](src/oracles.rs): chaotic horizon & Chaos Wand bounds, bounded diagonal self-prediction refuter, analytic + Simpson-quadrature closed-Friedmann Tipler Oracle analyzer, and Hypernode mutual-Hill fuel-swarm evaluator.
+- [`src/diversification.rs`](src/diversification.rs): equal-compute evolutionary measurement of Find 65 (*Toposophics Diversification Conjectures*) across smooth ($K = 0$) vs. rugged epistatic ($K = 6$) Kauffman $NK$ landscapes.
 - [`src/main.rs`](src/main.rs): prints the complete audited numerical report.

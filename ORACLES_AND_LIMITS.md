@@ -97,3 +97,16 @@ Evaluating all four astrophysical instability mechanisms over $\tau = 10^{13}\;\
      - **Zero nuclear fusion** ($T_{\text{core}} \ll T_{\text{burn}}$, degenerate cooling to $T_{\text{surf}} \le 50\;\text{K}$);
      - **Zero thermal evaporation** (Jeans escape parameter $\lambda_{\text{Jeans}} = \frac{G m_b m_{\text{H}_2}}{R_b k_B T} = \mathbf{2.3 \times 10^5} \gg 100$, retaining $\text{H}_2$ and $\text{He}$ for $> 10^{100}\;\text{yr}$ without solid tank walls!);
      - **Non-crossing coplanar nested orbits**: Starting at $R_1 = 1.0 \times 10^9\;\text{m}$ around the compact conversion core with mutual-Hill spacing $K = 4.0 > 2\sqrt{3}$ (Gladman two-planet Hill stability criterion for circular coplanar non-crossing orbits; or $12$ tight hierarchical binaries at $K = 7$), all $24$ reservoirs fit within $R_{24} < 1\;\text{light-year}$ with **zero orbit crossings**!
+
+---
+
+## 4. Find 65: In-Silico Test of the Toposophic Diversification Conjecture
+
+Source: *Toposophics Diversification Conjectures* (`eg-article/47fae26892bea`, Finney et al. 2005-07-25): do superintelligences gain a measurable search advantage by keeping low-level ancestral lineages alive rather than converting all compute to the highest-fitness leader?
+
+Implemented in [`src/diversification.rs`](src/diversification.rs) over Kauffman $NK$ epistatic fitness landscapes ($N = 12$ architectural loci, $100$ independent landscapes per epistasis level $K$, strictly identical budget of $450$ fitness evaluations per trial):
+
+| Epistasis $K$ | Landscape Geometry | Pure Apex Mean Fitness (Global Hit %) | Sanctuary Hedge Mean Fitness (Global Hit %) | Verdict |
+| :--- | :--- | :--- | :--- | :--- |
+| **$K = 0$** | Smooth / additive (no architectural lock-in) | $0.5059$ (**$100.0\%$**) | $0.5059$ (**$100.0\%$**) | **No advantage**: greedy ascent from the leader already reaches the unique global peak. |
+| **$K = 6$** | Rugged epistatic (strong cross-module coupling) | $0.5742$ (**$6.0\%$**) | **$0.6100$** (**$18.0\%$**, **$3.0\times$ higher**) | **Sanctuary strictly wins**: high-fitness specialists lock into steep epistatic traps, whereas radiating fresh exploratory climbs from a small low-selection ancestral sanctuary crosses basin boundaries at equal total compute. |

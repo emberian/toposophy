@@ -5,6 +5,7 @@ use toposophy::consensus::evaluate_hierarchy_unity;
 use toposophy::conveyor::{
     ballistic_breakeven_velocity, evaluate_diamond_phonon_gate,
 };
+use toposophy::diversification::compare_diversification_on_nk;
 use toposophy::oracles::{
     analyze_tipler_oracle, evaluate_hypernode_fuel_swarm, extra_horizon_from_compute_multiplier,
 };
@@ -136,4 +137,17 @@ fn main() {
         dwarfs.log10_radial_span,
         dwarfs.passively_fits_within_one_light_year
     );
+
+    println!("\n=== 8. TOPOSOPHIC DIVERSIFICATION (FIND 65 NK LANDSCAPES, N=12) ===");
+    for k in [0usize, 6usize] {
+        let cmp = compare_diversification_on_nk(12, k, 100, 450);
+        println!(
+            "  K={}: Pure Apex mean={:.4} (global hit={:5.1}%) | Sanctuary Hedge mean={:.4} (global hit={:5.1}%)",
+            k,
+            cmp.pure_apex_mean_fitness,
+            100.0 * cmp.pure_apex_global_hit_rate,
+            cmp.sanctuary_mean_fitness,
+            100.0 * cmp.sanctuary_global_hit_rate
+        );
+    }
 }
