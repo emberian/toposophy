@@ -7,7 +7,8 @@ use toposophy::conveyor::{
 };
 use toposophy::diversification::compare_diversification_on_nk;
 use toposophy::oracles::{
-    analyze_tipler_oracle, evaluate_hypernode_fuel_swarm, extra_horizon_from_compute_multiplier,
+    analyze_tipler_oracle, evaluate_hierarchical_binary_fuel_tree, evaluate_hypernode_fuel_swarm,
+    extra_horizon_from_compute_multiplier,
 };
 use toposophy::pebble::{compile_bennett, IrrevStep, ReversibleMachine, STATE_WORDS};
 use toposophy::shortcuts::{audit_drashner_architecture, compare_ball_shortcut_topologies};
@@ -129,13 +130,15 @@ fn main() {
         extra_horizon_from_compute_multiplier(1.0 / 86_400.0, 1.0e20, 3.0).val / 86_400.0;
     println!("  1e20x extra compute on 3D chaos (lambda=1/day): +{:.2} days", extra_days);
     let comets = evaluate_hypernode_fuel_swarm(1.9e30, 2.76e28, 1.0e22, 1.0e11, 8.0, 10.0);
-    let dwarfs = evaluate_hypernode_fuel_swarm(1.9e30, 2.76e28, 8.0e28, 1.0e9, 4.0, 50.0);
+    let (below_fus, outer_a_m, tau_gw_yr, _) =
+        evaluate_hierarchical_binary_fuel_tree(1.9e30, 4, 3.0e9, 8.0, 50.0);
     println!(
-        "  Hypernode 1.9e30 kg passive storage: 1e22 kg comets -> log10(Rmax/Rmin)={:.1} (fits<1ly={}); 8e28 kg Z=0 sub-brown-dwarfs -> log10(Rmax/Rmin)={:.2} (fits<1ly={})",
+        "  Hypernode 1.9e30 kg passive storage: K=8 rings -> log10(Rmax/Rmin)={:.1} (fits<1ly={}); 2^4 Z=0 brown-dwarf binary tree -> a_out={:.2} AU, tau_GW={:.2e} yr (below_fusion={})",
         comets.log10_radial_span,
         comets.passively_fits_within_one_light_year,
-        dwarfs.log10_radial_span,
-        dwarfs.passively_fits_within_one_light_year
+        outer_a_m / AU.val,
+        tau_gw_yr,
+        below_fus
     );
 
     println!("\n=== 8. TOPOSOPHIC DIVERSIFICATION (FIND 65 NK LANDSCAPES, N=12) ===");

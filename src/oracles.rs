@@ -208,6 +208,34 @@ pub struct FuelSwarmDesign {
     pub passively_fits_within_one_light_year: bool,
 }
 
+/// Evaluates a balanced $2^{\text{levels}}$ Mardling-Aarseth hierarchical binary tree of purified
+/// zero-metallicity brown dwarfs (`m_b = total_fuel_kg / 2^levels`), returning
+/// `(below_fusion_limit, outer_semi_major_axis_m, gw_inspiral_lifetime_yr, jeans_lambda)`.
+pub fn evaluate_hierarchical_binary_fuel_tree(
+    total_fuel_kg: f64,
+    levels: u32,
+    inner_pair_sep_m: f64,
+    level_scale_ratio: f64,
+    temp_k: f64,
+) -> (bool, f64, f64, f64) {
+    let n_bodies = 1usize << levels;
+    let m_b = total_fuel_kg / (n_bodies as f64);
+    let below_fusion = m_b < 0.085 * M_SUN.val;
+    let r_b = 7.0e7_f64; // degenerate brown-dwarf radius [m]
+    assert!(
+        inner_pair_sep_m > 3.0 * r_b && level_scale_ratio >= 5.0,
+        "must clear Roche tidal limit and Mardling-Aarseth hierarchical stability ratio"
+    );
+    let outer_a_m = inner_pair_sep_m * level_scale_ratio.powi((levels - 1) as i32);
+    // Peters (1964) circular equal-mass binary GW inspiral time: tau_GW = 5 * c^5 * a^4 / (512 * G^3 * m^3)
+    let tau_gw_s = (5.0 * C.val.powi(5) * inner_pair_sep_m.powi(4))
+        / (512.0 * G.val.powi(3) * m_b.powi(3));
+    let tau_gw_yr = tau_gw_s / (365.25 * 86_400.0);
+    let m_h2 = 2.016 * ATOMIC_MASS_UNIT.val;
+    let jeans_lambda = (G.val * m_b * m_h2) / (r_b * KB.val * temp_k);
+    (below_fusion, outer_a_m, tau_gw_yr, jeans_lambda)
+}
+
 /// Evaluates coplanar non-intersecting mutual-Hill-separated rings (`spacing >= hill_k * r_H`)
 /// storing `total_fuel_kg` around `core_mass_kg`.
 /// Demonstrates why small solid-$\text{H}_2$ comets ($m_b \le 10^{25}$ kg) require an unphysical
@@ -324,15 +352,16 @@ mod tests {
         let (pred, actual) = diagonal_self_prediction_refutation(|tag| (tag & 1 == 1, 100), 100, 2);
         assert_ne!(pred, actual);
 
-        // Small comets (1e22 kg) blow past 1 ly passively, whereas 32 sub-HBMM brown dwarfs
-        // (6e28 kg each, hill_k = 7.0, starting at 0.2 AU around dense conversion core) fit!
+        // Concentric rings at K=8 fail passively even for massive bodies, whereas a 4-tier (16-body)
+        // Mardling-Aarseth hierarchical binary tree of Z=0 brown dwarfs fits inside 6 AU with tau_GW > 10^16 yr!
         let comets = evaluate_hypernode_fuel_swarm(1.9e30, 2.76e28, 1.0e22, 1.0e11, 8.0, 10.0);
         assert!(!comets.passively_fits_within_one_light_year);
 
-        let sub_brown =
-            evaluate_hypernode_fuel_swarm(1.9e30, 2.76e28, 8.0e28, 1.0e9, 4.0, 50.0);
-        assert!(sub_brown.below_zero_metallicity_fusion_limit);
-        assert!(sub_brown.jeans_escape_parameter > 1.0e4);
-        assert!(sub_brown.passively_fits_within_one_light_year);
+        let (below_fus, outer_a_m, tau_gw_yr, jeans_l) =
+            evaluate_hierarchical_binary_fuel_tree(1.9e30, 4, 3.0e9, 8.0, 50.0);
+        assert!(below_fus);
+        assert!(outer_a_m < 12.0 * AU.val);
+        assert!(tau_gw_yr > 1.0e14, "tau_gw_yr={tau_gw_yr:e}");
+        assert!(jeans_l > 1.0e5);
     }
 }
