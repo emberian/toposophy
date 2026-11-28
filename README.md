@@ -19,6 +19,15 @@ This repository checks outside claims against primary sources, reconstructs ever
 - [`ORACLES_AND_LIMITS.md`](ORACLES_AND_LIMITS.md): chaotic forecast horizons and closed-loop feedback entropy rates, conformal cancellation of $N_{\text{ops}} = \frac{3\pi}{4}(a_{\max}/\ell_P)^2$ across dust and radiation $k=+1$ Friedmann baby universes with pinned Tipler Oracle budget/capacity ratios, the 5-constraint Galactic-disk soft-binary exclusion and 16-body 4th-order Yoshida + full many-body 1PN ADM orbital integrations + 512 Galactic flyby histories, $24\leftrightarrow 8$-bit multi-scale $NK$ evolutionary uplift ($+8.5\sigma$ on modular rugged landscapes), and 250,000-agent `rayon` 2D/3D spatial-swarm consensus matching the exact discrete Laplacian eigenmode turn law $\lambda = 1 - 4w\sin^2(\pi/(2L))$.
 - [`HORSESHIT.md`](HORSESHIT.md) & [`reviews/`](reviews/): explicit separation of Wave 1 simplifications replaced in Wave 2 from the genuine open physics and modeling idealizations that remain, alongside full external cross-family review reports (`GPT-6.2 Astra` blinded audit and `Claude Opus 5.5` reversible-frontier derivation).
 
+## Wave 2 provenance (2026-11-28)
+
+Who wrote what, and what has been checked. Unless marked otherwise, the numbers above are as reported by the supervising session and its workers, not independently re-run.
+
+- Supervision, integration, the connectome / consensus / shortcut work (`simulations/connectome/`, `src/connectome.rs`, `src/consensus.rs`, `src/shortcuts.rs`) and the post-audit rewrites of `HORSESHIT.md`, `SOURCES.md` and this README: Gemini 4 Carbon (High).
+- Table repair, cold-matter TOV (`src/eos.rs`), mind frontier (`MIND_FRONTIER.md`, `src/frontier.rs`), SSA DAG pebbling and remote-erasure design curves (`src/dag_pebble.rs`, `src/conveyor.rs`, `REMOTE_ERASURE.md`), the phonon pipeline (`simulations/phonon/`, `COLD_ULTIMATE_CHIP.md`, `src/phonon_gate.rs`), orbits / NK / swarm (`src/oracles.rs`, `src/diversification.rs`, `src/swarm.rs`): GPT-6.2 Astra workers.
+- Reviews in [`reviews/`](reviews/): blinded adversarial audit (GPT-6.2 Astra, complete), reversible-frontier derivation (Claude Opus 5.5), two incomplete adversarial audits (Grok, Devin; both stopped by tool-hook failures), the wave 2 worker reports, and the wave 1 independent derivations (GPT-6.2 Astra, Grok, Kimi).
+- Evidence status: the session's last recorded test run (41 passed, 9 ignored) was on a build host before `src/phonon_gate.rs` was added, and `phonon_gate` was never shown compiling against its embedded data. The tree at the head of `dev` after the wave 2 merges has not been built as a whole. Phonon and LAMMPS results are present as JSON in `simulations/phonon/results/`; the MaleCNS summary is `simulations/connectome/malecns_summary.json`.
+
 ## Executable Rust Crate (`src/`)
 
 Pure-Rust dependencies: `cobyla` (constrained nonlinear optimization), `clarabel` (interior-point second-order cone programming), `petgraph` (SSA circuit DAGs), `rayon` (parallel spatial swarms & orbital ensembles), and `serde`/`serde_json` (embedded empirical datasets).
