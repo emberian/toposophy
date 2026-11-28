@@ -7,3 +7,4 @@ pub mod pebble;
 pub mod shortcuts;
 pub mod table;
 pub mod units;
+pub mod eos;
