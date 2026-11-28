@@ -1,0 +1,8 @@
+[package]
+name = "toposophy"
+version = "0.1.0"
+edition = "2021"
+description = "Deriving the sizes, speeds, consensus latencies, and thermodynamic limits of minds from physics."
+license = "MIT OR Apache-2.0"
+
+[dependencies]
