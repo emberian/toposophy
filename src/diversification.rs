@@ -1,16 +1,6 @@
-//! In-silico test of the Toposophic Diversification Conjecture (Find 65).
-//!
-//! Compares two equal-compute-budget evolutionary policies on Kauffman $NK$ epistatic
-//! landscapes ($N$ architectural loci, epistasis degree $K$):
-//! 1. **Pure Apex (`Efficiency Maximization`)**: 100% of evaluations mutate the current top-fitness
-//!    specialist peak(s).
-//! 2. **Diversified Sanctuary (`Sephirotic Hedge`)**: 85% of evaluations exploit the apex leader,
-//!    while 15% preserve a stepping-stone pool of low-commitment ancestral lineages that can cross
-//!    epistatic valleys before architectural lock-in.
-//!
-//! Result: On smooth/modular landscapes ($K = 0$), preserving slow ancestors gives zero gain;
-//! on rugged epistatic landscapes ($K \ge 4$) with architectural lock-in, preserving ancestral
-//! lineages strictly raises final best fitness and global-peak discovery at equal total compute!
+//! Evolution on fixed- and variable-dimensional NK landscapes (Find 65).
+//! The two-scale model compares fine-only search with coarse module search
+//! and uplift at equal priced evaluation budgets.
 
 /// Deterministic SplitMix64 PRNG so landscape generation and evolution are 100% reproducible.
 #[derive(Clone, Copy, Debug)]
@@ -120,7 +110,8 @@ pub fn compare_diversification_on_nk(
     let mut sanc_hits = 0usize;
 
     for t in 0..trials {
-        let seed = 0xD17E_551F_0000_0000u64 ^ ((t as u64) * 0x9E37_79B9 + (epistasis_k as u64) * 97);
+        let seed =
+            0xD17E_551F_0000_0000u64 ^ ((t as u64) * 0x9E37_79B9 + (epistasis_k as u64) * 97);
         let land = NkLandscape::random(n_bits, epistasis_k, seed);
         let global_opt = land.exact_global_max();
 
@@ -196,7 +187,9 @@ fn run_sanctuary_hedge(land: &NkLandscape, start: u32, budget: usize, seed: u64)
     let mut cur_drift = start;
     while sanctuary.len() < 6 && used < budget / 5 {
         // Neutral/permissive drift among simple minds explores foundational basin boundaries
-        let step = cur_drift ^ (1u32 << rng.next_usize(land.n_bits)) ^ (1u32 << rng.next_usize(land.n_bits));
+        let step = cur_drift
+            ^ (1u32 << rng.next_usize(land.n_bits))
+            ^ (1u32 << rng.next_usize(land.n_bits));
         cur_drift = step & mask;
         sanctuary.push(cur_drift);
     }
@@ -283,5 +276,308 @@ mod tests {
             rugged.sanctuary_global_hit_rate,
             rugged.pure_apex_global_hit_rate
         );
+    }
+}
+
+/// Each three-bit module votes by majority on one macro bit. Conditioning on
+/// a majority leaves four equiprobable fine configurations per block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LandscapeGeometry {
+    Smooth,
+    ModularRugged,
+    RandomRugged,
+}
+
+struct LocalTerm {
+    inputs: Vec<usize>,
+    value: Vec<f64>,
+}
+impl LocalTerm {
+    fn score(&self, x: u32) -> f64 {
+        let address = self
+            .inputs
+            .iter()
+            .enumerate()
+            .fold(0, |key, (j, &i)| key | ((((x >> i) & 1) as usize) << j));
+        self.value[address]
+    }
+}
+pub struct HierarchicalLandscape {
+    fine: Vec<LocalTerm>,
+    coarse: Vec<LocalTerm>,
+}
+fn subset(n: usize, first: usize, other: usize, rng: &mut Rng64) -> Vec<usize> {
+    let mut v: Vec<_> = (0..n).filter(|&i| i != first).collect();
+    for j in 0..other {
+        let idx = j + rng.next_usize(v.len() - j);
+        v.swap(j, idx);
+    }
+    let mut selected = vec![first];
+    selected.extend_from_slice(&v[..other]);
+    selected
+}
+pub fn macro_projection(x: u32) -> u8 {
+    (0..8).fold(0, |m, j| {
+        m | (((((x >> (3 * j)) & 7).count_ones() >= 2) as u8) << j)
+    })
+}
+/// Retains the parent's fine variant within a block. Complementing a complete
+/// three-bit block exchanges the majority classes bijectively.
+pub fn uplift_macro(m: u8, parent: u32) -> u32 {
+    assert!(parent < 1 << 24);
+    let flip = m ^ macro_projection(parent);
+    (0..8).fold(parent, |x, j| {
+        if flip & (1 << j) != 0 {
+            x ^ (7 << (3 * j))
+        } else {
+            x
+        }
+    })
+}
+impl HierarchicalLandscape {
+    pub fn new(geometry: LandscapeGeometry, seed: u64) -> Self {
+        let mut rng = Rng64::new(seed);
+        let mut fine = Vec::new();
+        let mut coarse = Vec::new();
+        for block in 0..8 {
+            let rugged = geometry != LandscapeGeometry::Smooth;
+            let modules = subset(8, block, if rugged { 2 } else { 0 }, &mut rng);
+            let macro_values: Vec<_> = (0..1 << modules.len()).map(|_| rng.next_f64()).collect();
+            let mut projected = vec![0.0; macro_values.len()];
+            for site in 3 * block..3 * block + 3 {
+                let inputs = match geometry {
+                    LandscapeGeometry::Smooth => vec![site],
+                    LandscapeGeometry::ModularRugged => {
+                        modules.iter().flat_map(|&j| 3 * j..3 * j + 3).collect()
+                    }
+                    LandscapeGeometry::RandomRugged => subset(24, site, 8, &mut rng),
+                };
+                let count = 1 << inputs.len();
+                let mut value = Vec::with_capacity(count);
+                for key in 0..count {
+                    let mut allele = 0u32;
+                    let mut mask = 0u32;
+                    for (i, &locus) in inputs.iter().enumerate() {
+                        mask |= 1 << locus;
+                        allele |= (((key >> i) & 1) as u32) << locus;
+                    }
+                    let local_macro = modules.iter().enumerate().fold(0, |x, (j, &m)| {
+                        x | ((((macro_projection(allele) >> m) & 1) as usize) << j)
+                    });
+                    let noise = rng.next_f64();
+                    let f = if geometry == LandscapeGeometry::ModularRugged {
+                        0.60 * macro_values[local_macro] + 0.40 * noise
+                    } else {
+                        noise
+                    };
+                    value.push(f);
+                    // E[f_site | the chosen macro neighborhood]. Unconditioned
+                    // bits contribute 2^-k. For each conditioned block multiply
+                    // by P(majority | specified bits) / P(majority).
+                    let likelihood: Vec<f64> = modules
+                        .iter()
+                        .map(|&m| {
+                            let fixed = (mask >> (3 * m)) & 7;
+                            let bits = (allele >> (3 * m)) & 7;
+                            let admissible = (0u32..8)
+                                .filter(|x| x & fixed == bits && x.count_ones() >= 2)
+                                .count();
+                            admissible as f64 / (1u32 << (3 - fixed.count_ones())) as f64
+                        })
+                        .collect();
+                    for (pattern, entry) in projected.iter_mut().enumerate() {
+                        let conditional = likelihood.iter().enumerate().fold(
+                            1.0 / count as f64,
+                            |p, (j, &prob)| {
+                                p * 2.0
+                                    * if pattern & (1 << j) != 0 {
+                                        prob
+                                    } else {
+                                        1.0 - prob
+                                    }
+                            },
+                        );
+                        *entry += f * conditional / 3.0;
+                    }
+                }
+                fine.push(LocalTerm { inputs, value });
+            }
+            coarse.push(LocalTerm {
+                inputs: modules,
+                value: projected,
+            });
+        }
+        Self { fine, coarse }
+    }
+    pub fn fine_fitness(&self, x: u32) -> f64 {
+        self.fine.iter().map(|t| t.score(x)).sum::<f64>() / 24.0
+    }
+    pub fn coarse_fitness(&self, x: u8) -> f64 {
+        self.coarse.iter().map(|t| t.score(x as u32)).sum::<f64>() / 8.0
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy)]
+pub struct SearchOutcome {
+    pub best_fitness: f64,
+    pub fine_evals: usize,
+    pub coarse_evals: usize,
+    pub uplifts: usize,
+}
+impl SearchOutcome {
+    pub fn operations(&self) -> usize {
+        8 * self.fine_evals + self.coarse_evals
+    }
+    fn fine(&mut self, land: &HierarchicalLandscape, x: u32) -> f64 {
+        self.fine_evals += 1;
+        let f = land.fine_fitness(x);
+        self.best_fitness = self.best_fitness.max(f);
+        f
+    }
+    fn coarse(&mut self, land: &HierarchicalLandscape, x: u8) -> f64 {
+        self.coarse_evals += 1;
+        land.coarse_fitness(x)
+    }
+}
+#[derive(Debug, Clone, Copy)]
+struct Lineage {
+    x: u32,
+    f: f64,
+}
+fn ascend(
+    line: &mut Lineage,
+    land: &HierarchicalLandscape,
+    log: &mut SearchOutcome,
+    rng: &mut Rng64,
+) {
+    let x = mutate_1_or_2(line.x, 24, rng);
+    let f = log.fine(land, x);
+    if f >= line.f {
+        *line = Lineage { x, f };
+    }
+}
+
+/// Paired runs use one immutable landscape, one ancestor and an exact modeled
+/// evaluation budget (8/1 ops). Each 128-op sanctuary epoch funds 16 coarse
+/// evaluations, an uplift, seven refinement and six incumbent mutations.
+pub fn multiscale_search(
+    land: &HierarchicalLandscape,
+    start: u32,
+    budget: usize,
+    seed: u64,
+) -> (SearchOutcome, SearchOutcome) {
+    assert!(budget >= 136 && budget % 8 == 0 && start < 1 << 24);
+    let mut pure = SearchOutcome::default();
+    let mut mixed = SearchOutcome::default();
+    let mut rng = Rng64::new(seed);
+    let mut apex = Lineage {
+        x: start,
+        f: pure.fine(land, start),
+    };
+    while pure.operations() < budget {
+        ascend(&mut apex, land, &mut pure, &mut rng);
+    }
+    rng = Rng64::new(seed);
+    let mut best = Lineage {
+        x: start,
+        f: mixed.fine(land, start),
+    };
+    let mut pool = [macro_projection(start); 4];
+    for m in &mut pool[1..] {
+        *m ^= rng.next_u64() as u8;
+    }
+    while budget - mixed.operations() >= 128 {
+        let branch = mixed.uplifts % 4;
+        let mut m = pool[branch];
+        let mut f = mixed.coarse(land, m);
+        for _ in 1..16 {
+            let y = mutate_1_or_2(m as u32, 8, &mut rng) as u8;
+            let score = mixed.coarse(land, y);
+            if score >= f {
+                m = y;
+                f = score;
+            }
+        }
+        pool[branch] = m;
+        let x = uplift_macro(m, best.x);
+        let mut explorer = Lineage {
+            x,
+            f: mixed.fine(land, x),
+        };
+        mixed.uplifts += 1;
+        for _ in 0..7 {
+            ascend(&mut explorer, land, &mut mixed, &mut rng);
+        }
+        if explorer.f > best.f {
+            best = explorer;
+        }
+        for _ in 0..6 {
+            ascend(&mut best, land, &mut mixed, &mut rng);
+        }
+    }
+    while mixed.operations() < budget {
+        ascend(&mut best, land, &mut mixed, &mut rng);
+    }
+    (pure, mixed)
+}
+
+#[cfg(test)]
+mod multiscale_tests {
+    use super::*;
+    use rayon::prelude::*;
+    #[test]
+    fn lift_projection_and_costs() {
+        for m in 0..=255 {
+            assert_eq!(macro_projection(uplift_macro(m, 0xa1b2c3)), m);
+        }
+        let land = HierarchicalLandscape::new(LandscapeGeometry::Smooth, 65);
+        // Enumerate all 4^8 microstates of a known macrostate. The conditional
+        // expectation on the smooth model must equal its coarse table score.
+        let variants = [0, 1, 2, 4];
+        let mut sum = 0.0;
+        for y in 0..65536 {
+            let x = (0..8).fold(0, |x, j| x | (variants[(y >> (2 * j)) & 3] << (3 * j)));
+            sum += land.fine_fitness(uplift_macro(165, x));
+        }
+        assert!((sum / 65536.0 - land.coarse_fitness(165)).abs() < 1e-11);
+        for budget in [136, 256, 4096] {
+            let (a, b) = multiscale_search(&land, 0xa1b2c3, budget, 65);
+            assert_eq!((a.operations(), b.operations()), (budget, budget));
+            assert!(b.uplifts > 0 && b.coarse_evals > 0 && b.fine_evals < a.fine_evals);
+        }
+    }
+    #[test]
+    #[ignore = "paired evolutionary trajectories"]
+    fn multiscale_landscapes() {
+        for geometry in [
+            LandscapeGeometry::Smooth,
+            LandscapeGeometry::ModularRugged,
+            LandscapeGeometry::RandomRugged,
+        ] {
+            let rows: Vec<_> = (0..128u64)
+                .into_par_iter()
+                .map(|i| {
+                    let seed = 0x651110 + i;
+                    let land = HierarchicalLandscape::new(geometry, seed);
+                    let start = (Rng64::new(seed ^ 23).next_u64() & 0xffffff) as u32;
+                    let (a, b) = multiscale_search(&land, start, 4096, seed ^ 67);
+                    assert_eq!((a.operations(), b.operations()), (4096, 4096));
+                    (a.best_fitness, b.best_fitness)
+                })
+                .collect();
+            let mean = |v: f64| v / rows.len() as f64;
+            let a = mean(rows.iter().map(|x| x.0).sum());
+            let b = mean(rows.iter().map(|x| x.1).sum());
+            let se = (rows
+                .iter()
+                .map(|x| (x.1 - x.0 - b + a).powi(2))
+                .sum::<f64>()
+                / (127.0 * 128.0))
+                .sqrt();
+            println!(
+                "{geometry:?} fine={a:.6} multiscale={b:.6} paired_difference={:.6} se={se:.6}",
+                b - a
+            );
+        }
     }
 }

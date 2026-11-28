@@ -9,5 +9,6 @@ pub mod frontier;
 pub mod oracles;
 pub mod pebble;
 pub mod shortcuts;
+pub mod swarm;
 pub mod table;
 pub mod units;
