@@ -4,6 +4,7 @@ pub mod conveyor;
 pub mod diversification;
 pub mod oracles;
 pub mod pebble;
+pub mod phonon_gate;
 pub mod shortcuts;
 pub mod table;
 pub mod units;
