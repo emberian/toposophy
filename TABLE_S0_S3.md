@@ -14,6 +14,7 @@ The gravitational radius is $R_s=2GM/c^2$. A Newtonian uniform sphere has $P_c=2
 
 | Quantity | Source | Reconstruction | Unit | Basis |
 |---|---:|---:|---|---|
+| carbon sites per cm3 | — | 1.76399e23 | atoms/cm³ | derived |
 | long chain | — | 2.71278e50 | op/s/kg | derived |
 | two state gate | — | 5.42557e50 | op/s/kg | derived |
 | Bekenstein coefficient | — | 2.57691e43 | bit/(m kg) | derived |
@@ -110,6 +111,10 @@ The source column gives the published value where available. Each comparison use
 | storage hi | — | 1.00000e20 | bit | derived |
 | backup side hi | 14.4 | 13.9248 | mm | derived |
 | packaged volume hi | 125 | 125 | cm³ | stipulated |
+| volume factor lo | — | 1.1 |  | derived |
+| volume factor hi | — | 2.5 |  | derived |
+| maximum packaged side | — | 5 | cm | derived |
+| high cube area | — | 312.013 | cm² | derived |
 | volume of printed low side | — | 195.112 | cm³ | derived |
 | high side from rounded low backup | — | 14.3889 | mm | derived |
 | high end minimum 300 K erasure power | — | 0.287098 | W | derived |
@@ -126,6 +131,9 @@ The S1 upload processor fixes a compute density. Multiplying that density by the
 | mass | 55 | 55 | kg | derived |
 | speed | 1.56000e22 | 1.56250e22 | op/s | derived |
 | storage | 1.56000e22 | 1.56250e22 | bit | derived |
+| ratio to baseline | — | 15625 |  | derived |
+| biological equivalent mass | — | 68.75 | kg | derived |
+| biological equivalent volume | — | 62500 | cm³ | derived |
 | minimum erasure power at 300 K | — | 44.859 | W | derived |
 | surface area | — | 0.375 | m² | derived |
 | blackbody at 300 K | — | 172.238 | W | derived |
@@ -161,6 +169,7 @@ The S2 reconstruction allocates one working copy of the published state alongsid
 | active volume | 1.14510e6 | 1.14508e6 | cm³ | derived |
 | active mass | 4031 | 4030.69 | kg | derived |
 | sub S2 S1 whole chips | 32 | 32 |  | derived |
+| whole chips for unrounded S1 storage | — | 33 |  | derived |
 | sub S2 S1 volume | 3200 | 3200 | mm³ | derived |
 | sub S2 S1 side | 1.5 | 1.47361 | cm | derived |
 | sub S2 S1 triplicate side | 2.15 | 2.12532 | cm | derived |
@@ -207,6 +216,18 @@ The S3 working memory occupies one percent of the stated total volume. Its print
 ## 4. Extending the hierarchy
 
 For S4–S6 the executable optimizes aggregate gates and globally coupled gates independently at each mass. The radiator, power supply, clock period and participating hardware share one budget. An orbital assembly can continue to gain parallel throughput after a single FC8 body crosses its phase boundary. The integrated rate also pays for state in flight and for cross-system dependencies. The numerical curves, crossover intervals and their workload dependence are in [Mind Frontier](MIND_FRONTIER.md).
+
+These comparisons assign the entire listed mass to a new design. S2 uses the published active mass as the total allowance. S5 and S6 include their fuel. Each global layer contains at least one diameter-spanning dependency.
+
+| Comparison budget | Total kg | Aggregate op/s | Integrated op/s | Global layers/s |
+|---|---:|---:|---:|---:|
+| S0 Turingrade | 5.27e-1 | 1.32e24 | 1.32e24 | 6.49e7 |
+| S1 | 5.50e1 | 1.38e26 | 1.38e26 | 6.36e6 |
+| S2 active mass | 4.03e3 | 1.01e28 | 1.01e28 | 7.43e5 |
+| S3 | 7.00e21 | 1.76e46 | 6.23e42 | 4.14e1 |
+| S4 Jupiter mass | 1.90e27 | 4.77e51 | 3.98e45 | 1.05e-1 |
+| S5 hypernode | 1.93e30 | 4.84e54 | 1.27e47 | 3.29e-3 |
+| S6 cluster | 1.37e33 | 3.44e57 | 3.38e48 | 1.23e-4 |
 
 Sandberg’s Zeus specifies both mass and radius. Its mean density falls below the zero-pressure density of solid diamond. The homogeneous solid TOV solution therefore has a smaller radius. To fit both specifications we also solve a barotrope with persistent internal space, $\rho_{bulk}(P)=f\rho_C(P)$, and solve for $f$. This effective closure describes one possible wiring interior. Pore stability requires a material model of its own. Neither pressure calculation calls for a carbon phase transition. The wiring estimate uses the surface mean chord, link cross section, mean degree, fraction of distant links and node volume in Sandberg’s appendix. The processing and storage maxima there allocate the same nodes to alternative uses. [Sandberg, Appendix 10](https://www.orionsarm.com/fm_store/Brains2.pdf)
 
@@ -337,6 +358,7 @@ Every numerical row above is rendered from a named cell in `src/table.rs`. Space
 | Human, Turingrade and Superturingrade | `audit_s0_to_s3_table`, three S0 records including backup, packaging, endpoint and thermal cells | `table::tests::every_published_cell` |
 | S1, S2 and S3 | Same function, all named working state, backup, sublevel, shell and broadcast cells | `table::tests::every_published_cell` |
 | Zeus, Uranos and Chronos | `audit_sandberg`, including `fitted_TOV_pressure` and `solid_TOV_pressure` from `eos::SubstrateEos` | `table::tests::every_published_cell`, `eos::tests::structure_and_turning_points` |
+| S0–S6 frontier comparison | `frontier_mass_anchors`, `MassAnchor.aggregate` and `.integrated` rates and serial depth | `table::tests::optimized_anchor_cells` |
 | S6b | `isco_radiator` and `audit_isco`, all local and distant quantities | `table::tests::every_published_cell`, `table::tests::isco_balance_rejects_both_directions` |
 | Find 7 | `audit_hypernode`, all population, luminosity, specific-power and lifetime cells | `table::tests::every_published_cell` |
 

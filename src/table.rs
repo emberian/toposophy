@@ -3,6 +3,7 @@
 
 use crate::bounds::*;
 use crate::eos::{SubstrateEos, FC8_LIMIT_PA};
+use crate::frontier::{Design, Scenario};
 use crate::units::{consts::*, Dim, Qty};
 use std::f64::consts::PI;
 
@@ -224,6 +225,11 @@ const CARBON_ATOM: f64 = 12. * ATOMIC_MASS_UNIT.val;
 
 pub fn audit_bounds() -> CanonRowAudit {
     let mut a = CanonRowAudit::new("Physical coefficients");
+    a.calc(
+        "carbon_sites_per_cm3",
+        ("atoms/cm³", 1e6, Dim::UNITLESS.div_dim(Dim::VOLUME)),
+        3515e-6 / CARBON_ATOM,
+    );
     let energy = Qty::new(C.val.powi(2), Dim::ENERGY);
     a.calc(
         "long_chain",
@@ -444,6 +450,14 @@ pub fn audit_s0_to_s3_table() -> Vec<CanonRowAudit> {
             if lo { 1. } else { 125. },
         );
     }
+    a.calc("volume_factor_lo", COUNT, 165. / 150.);
+    a.calc("volume_factor_hi", COUNT, 375. / 150.);
+    a.calc("maximum_packaged_side", CM, 125_f64.cbrt());
+    a.calc(
+        "high_cube_area",
+        ("cm²", 1e-4, Dim::AREA),
+        6. * 375_f64.cbrt().powi(2),
+    );
     a.calc("volume_of_printed_low_side", CM3, 5.8_f64.powi(3));
     a.calc(
         "high_side_from_rounded_low_backup",
@@ -471,6 +485,9 @@ pub fn audit_s0_to_s3_table() -> Vec<CanonRowAudit> {
     a.compared("mass", KG, v * 3.52e-3, 55.);
     a.compared("speed", OPS, rate, 1.56e22);
     a.compared("storage", BITS, rate, 1.56e22);
+    a.calc("ratio_to_baseline", COUNT, rate / baseline);
+    a.calc("biological_equivalent_mass", KG, v * 3.52e-3 * 1.25);
+    a.calc("biological_equivalent_volume", CM3, 4. * v);
     a.calc("minimum_erasure_power_at_300_K", W, rate * erase_j(300.));
     let skin = 6. * (side * 0.01).powi(2);
     a.calc("surface_area", M2, skin);
@@ -527,6 +544,11 @@ pub fn audit_s0_to_s3_table() -> Vec<CanonRowAudit> {
     a.compared("active_mass", KG, (v_compute + v_backup) * 3520., 4031.);
     let n = (1.56e22 / u.storage_bits.val).ceil();
     a.compared("sub_S2_S1_whole_chips", COUNT, n, 32.);
+    a.calc(
+        "whole_chips_for_unrounded_S1_storage",
+        COUNT,
+        (rate / u.storage_bits.val).ceil(),
+    );
     let memory = n * u.volume_m3.val;
     a.compared("sub_S2_S1_volume", MM3, memory * 1e9, 3200.);
     a.compared("sub_S2_S1_side", CM, memory.cbrt() * 100., 1.5);
@@ -807,9 +829,10 @@ pub struct MindDesignRow {
     pub radiator_area_m2: Qty,
     /// Static proper temperature. Luminosity and rates below are at infinity.
     pub radiator_temp_k: Qty,
+    pub background_infinity_k: Qty,
     pub power_w: Qty,
     pub max_irreversible_ops_s: Qty,
-    /// Quantum upper bound for participating two-state gates with the full rest-energy budget.
+    /// Optimized useful rate for the mass anchors; quantum ceiling for the illustrative ISCO shell.
     pub max_reversible_ops_s: Qty,
     pub storage_bits: Qty,
     pub photon_egress_bits_s: Qty,
@@ -827,7 +850,10 @@ impl MindDesignRow {
         let a = self.radiator_area_m2.in_dim(Dim::AREA);
         let equivalent =
             |x: f64, y: f64| x.is_finite() && y.is_finite() && x > 0. && (x / y - 1.).abs() < 1e-8;
-        if !equivalent(p, s.power_infinity(a, t, 0.)) {
+        let sky = self.background_infinity_k.in_dim(Dim::KELVIN);
+        if !(a > 0. && sky >= 0. && t > sky / s.lapse)
+            || !equivalent(p, s.power_infinity(a, t, sky))
+        {
             return Err("radiator equilibrium mismatch".into());
         }
         let irr = s.erasures_per_infinity_second(p, t);
@@ -845,7 +871,7 @@ impl MindDesignRow {
             (self.storage_bits.in_dim(Dim::BIT), bek(m, r), "Bekenstein"),
             (
                 self.photon_egress_bits_s.in_dim(Dim::BIT_RATE),
-                4. / 3. * irr,
+                net_photon_rate(s, a, t, sky),
                 "photon bandwidth",
             ),
         ] {
@@ -864,6 +890,96 @@ impl MindDesignRow {
     }
 }
 
+fn net_photon_rate(s: SchwarzschildSurface, area: f64, t: f64, sky: f64) -> f64 {
+    let bath = sky / s.lapse;
+    4. / 3.
+        * s.lapse
+        * s.escape
+        * sigma_sb().val
+        * area
+        * (t - bath)
+        * (t * t + t * bath + bath * bath)
+        / (KB.val * std::f64::consts::LN_2)
+}
+
+pub struct MassAnchor {
+    pub label: &'static str,
+    pub aggregate: Design,
+    pub integrated: Design,
+}
+
+/// For S4–S6 these are comparison budgets, including the S5/S6 fuel reservoir.
+pub fn frontier_mass_anchors() -> Vec<MassAnchor> {
+    let hyper = 1.9e30 + 2.76e28;
+    [
+        ("S0 Turingrade", 0.52725),
+        ("S1", 55.),
+        ("S2 active mass", 4030.69),
+        ("S3", 7e21),
+        ("S4 Jupiter mass", 1.898e27),
+        ("S5 hypernode", hyper),
+        ("S6 cluster", 711. * hyper),
+    ]
+    .into_iter()
+    .map(|(label, m)| {
+        let (aggregate, integrated) = Scenario::default().optimize(m).unwrap();
+        MassAnchor {
+            label,
+            aggregate,
+            integrated,
+        }
+    })
+    .collect()
+}
+
+pub fn frontier_comparison_markdown(anchors: &[MassAnchor]) -> String {
+    use std::fmt::Write;
+    let mut text=String::from("| Comparison budget | Total kg | Aggregate op/s | Integrated op/s | Global layers/s |\n|---|---:|---:|---:|---:|\n");
+    for a in anchors {
+        writeln!(
+            text,
+            "| {} | {:.2e} | {:.2e} | {:.2e} | {:.2e} |",
+            a.label,
+            a.integrated.mass_kg,
+            a.aggregate.useful_ops_s,
+            a.integrated.useful_ops_s,
+            a.integrated.serial_depth_hz
+        )
+        .unwrap();
+    }
+    text
+}
+
+/// Historical hierarchy entry point, now projecting the integrated optima at the comparison masses.
+pub fn synthesize_consistent_hierarchy() -> Vec<MindDesignRow> {
+    let mut rows: Vec<_> = frontier_mass_anchors()
+        .into_iter()
+        .map(|a| {
+            let d = a.integrated;
+            let s = SchwarzschildSurface::new(d.mass_kg, d.radius_m).unwrap();
+            let irr = s.erasures_per_infinity_second(d.power_infinity_w, d.local_radiator_k);
+            let phot = net_photon_rate(s, d.area_m2, d.local_radiator_k, crate::frontier::CMB);
+            MindDesignRow {
+                name: a.label,
+                mass_kg: Qty::new(d.mass_kg, Dim::KILOGRAM),
+                radius_m: Qty::new(d.radius_m, Dim::METER),
+                radiator_area_m2: Qty::new(d.area_m2, Dim::AREA),
+                radiator_temp_k: Qty::new(d.local_radiator_k, Dim::KELVIN),
+                background_infinity_k: Qty::new(crate::frontier::CMB, Dim::KELVIN),
+                power_w: Qty::new(d.power_infinity_w, Dim::POWER),
+                max_irreversible_ops_s: Qty::new(irr, Dim::OP_RATE),
+                max_reversible_ops_s: Qty::new(d.useful_ops_s, Dim::OP_RATE),
+                storage_bits: Qty::new(d.memory_bits, Dim::BIT),
+                photon_egress_bits_s: Qty::new(phot, Dim::BIT_RATE),
+                backup_time_s: Qty::new(d.memory_bits / phot, Dim::SECOND),
+                no_shortcut_rtt_s: Qty::new(2. * d.radius_m / C.val, Dim::SECOND),
+            }
+        })
+        .collect();
+    rows.push(isco_radiator());
+    rows
+}
+
 pub fn isco_radiator() -> MindDesignRow {
     let mass = Qty::scalar(10.) * M_SUN;
     let r = 3. * rs(mass.val);
@@ -879,6 +995,7 @@ pub fn isco_radiator() -> MindDesignRow {
         radius_m: Qty::new(r, Dim::METER),
         radiator_area_m2: Qty::new(area(r), Dim::AREA),
         radiator_temp_k: Qty::new(t, Dim::KELVIN),
+        background_infinity_k: Qty::new(0., Dim::KELVIN),
         power_w: Qty::new(p, Dim::POWER),
         max_irreversible_ops_s: Qty::new(irr, Dim::OP_RATE),
         max_reversible_ops_s: Qty::scalar(s.lapse)
@@ -963,14 +1080,33 @@ mod tests {
             blocks.len()
         );
         for row in blocks {
+            let rendered = row.markdown();
+            let header = rendered.lines().next().unwrap();
+            let actual = doc
+                .split_once(header)
+                .unwrap()
+                .1
+                .trim_start()
+                .lines()
+                .take_while(|l| l.starts_with('|'))
+                .collect::<Vec<_>>()
+                .join("\n");
             assert!(
-                doc.contains(&row.markdown()),
+                actual == rendered.split_once("\n\n").unwrap().1.trim_end(),
                 "{} differs from the published table",
                 row.level
             );
             for c in row.cells {
                 assert!(c.derived_value.is_finite(), "{}", c.name);
             }
+        }
+    }
+    #[test]
+    fn optimized_anchor_cells() {
+        let anchors = frontier_mass_anchors();
+        assert!(include_str!("../TABLE_S0_S3.md").contains(&frontier_comparison_markdown(&anchors)));
+        for d in synthesize_consistent_hierarchy() {
+            d.check_all_bounds().unwrap();
         }
     }
     #[test]
