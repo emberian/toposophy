@@ -37,8 +37,7 @@ impl IrrevStep {
                 [m0, m1, m2, m3]
             }
             IrrevStep::ThresholdFold { bias } => {
-                let mask = if (s[0] ^ s[1]) & 1 == 1 { !0u64 } else { 0x5555_5555_5555_5555 };
-                let y0 = (s[0] & mask) ^ (s[2] & !mask) ^ bias;
+                let y0 = (s[0] & s[2]) ^ (s[1] >> 4) ^ bias;
                 let y1 = (s[1] & s[2]) ^ (s[3] >> 5);
                 let y2 = (y0 & s[3]) ^ bias.wrapping_mul(3);
                 let y3 = (s[0] >> 1) ^ (s[1] >> 2) ^ (s[2] >> 3);
@@ -531,22 +530,6 @@ impl ReversibleMachine {
     }
 }
 
-/// Align `ThresholdFold::eval` with `emit_step_xor` so both implement the exact same non-bijective function.
-impl IrrevStep {
-    pub fn eval_aligned(self, s: &StateBlock) -> StateBlock {
-        match self {
-            IrrevStep::NonlinearMix { .. } => self.eval(s),
-            IrrevStep::ThresholdFold { bias } => {
-                let y0 = (s[0] & s[2]) ^ (s[1] >> 4) ^ bias;
-                let y1 = (s[1] & s[2]) ^ (s[3] >> 5);
-                let y2 = (y0 & s[3]) ^ bias.wrapping_mul(3);
-                let y3 = (s[0] >> 1) ^ (s[1] >> 2) ^ (s[2] >> 3);
-                [y0, y1, y2, y3]
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -586,7 +569,7 @@ mod tests {
             let steps = sample_program(t);
             let mut ref_state = init;
             for st in &steps {
-                ref_state = st.eval_aligned(&ref_state);
+                ref_state = st.eval(&ref_state);
             }
 
             let compiled = compile_bennett(&steps, k);
@@ -621,7 +604,7 @@ mod tests {
         let mut ref_state = init;
         for _ in 0..epochs {
             for st in &steps {
-                ref_state = st.eval_aligned(&ref_state);
+                ref_state = st.eval(&ref_state);
             }
         }
 
@@ -633,5 +616,18 @@ mod tests {
         assert_eq!(vm.swapped_zero_bits, epochs * 256);
         assert_eq!(vm.zero_intake.len(), 0);
         assert_eq!(vm.garbage_egress.len(), epochs * STATE_WORDS);
+    }
+
+    #[test]
+    fn single_threshold_fold_matches_public_eval_on_unit_basis_word() {
+        let init: StateBlock = [1, 0, 0, 0];
+        let step = IrrevStep::ThresholdFold { bias: 0 };
+        let expected = step.eval(&init);
+        assert_eq!(expected, [0, 0, 0, 0]);
+        let compiled = compile_bennett(&[step], 2);
+        let mut vm = ReversibleMachine::new(compiled.num_state_slots, init, 0);
+        vm.run_forward(&compiled.gates);
+        assert_eq!(vm.read_slot(compiled.output_slot), expected);
+        vm.assert_ancillas_clean(&[0, compiled.output_slot]);
     }
 }
