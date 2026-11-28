@@ -180,7 +180,7 @@ The S2 reconstruction allocates one working copy of the published state alongsid
 | sub S2 S0 triplicate side | 0.85 | 0.876593 | mm | derived |
 | triplicate side from printed volume | — | 0.864012 | mm | derived |
 
-The S3 working memory occupies one percent of the stated total volume. Its printed memory conflicts with both its own backup prose and a single-bit-per-atom encoding. The printed broadcast rate reconstructs by applying the chip’s acoustic multiplier. Outside the surface the available thermal channel is electromagnetic. The backup calculation gives both the unrounded reconstruction and the duration obtained from the article’s rounded prose storage. A diameter light crossing is one-way from edge to opposite edge.
+The S3 working memory occupies one percent of the stated total volume. Its printed memory conflicts with both its own backup prose and a single-bit-per-atom encoding. The printed broadcast rate reconstructs by applying the chip’s acoustic multiplier. Outside the surface the available thermal channel is electromagnetic. The backup calculation gives both the unrounded reconstruction and the duration obtained from the article’s rounded prose storage. Throughout the tables a light diameter $D=2R/c$ is a one-way crossing between antipodes, equal in flat space to a center–surface–center round trip. An antipode-to-antipode round trip takes $2D=4R/c$. Strong-field entries give the flat geometric lower bound.
 
 ### S3 Moon-Brain
 
@@ -215,19 +215,19 @@ The S3 working memory occupies one percent of the stated total volume. Its print
 
 ## 4. Extending the hierarchy
 
-For S4–S6 the executable optimizes aggregate gates and globally coupled gates independently at each mass. The radiator, power supply, clock period and participating hardware share one budget. An orbital assembly can continue to gain parallel throughput after a single FC8 body crosses its phase boundary. The integrated rate also pays for state in flight and for cross-system dependencies. The numerical curves, crossover intervals and their workload dependence are in [Mind Frontier](MIND_FRONTIER.md).
+The comparison uses three independently optimized workloads. Aggregate counts independent operations, Integrated allows pipelined lanes to overlap their distant dependencies, and Coherent limits the physical clock of every active lane to one operation per one-way diameter crossing. The radiator, power supply, clock period and participating hardware share one budget. An orbital assembly can continue to gain parallel throughput after a single FC8 body crosses its phase boundary. The integrated rate also pays for state in flight and for cross-system dependencies. The numerical curves, crossover intervals and their workload dependence are in [Mind Frontier](MIND_FRONTIER.md).
 
-These comparisons assign the entire listed mass to a new design. S2 uses the published active mass as the total allowance. S5 and S6 include their fuel. Each global layer contains at least one diameter-spanning dependency.
+These comparisons assign the entire listed mass to a new design. S2 uses the published active mass as the total allowance. S5 and S6 include their fuel. The last two columns give the pipelined design’s light limit $c/(2R)$ and the coherent design’s whole-state turnover limit $\min[c/(2R),\alpha/\tau]$. Both count layers per distant second.
 
-| Comparison budget | Total kg | Aggregate op/s | Integrated op/s | Global layers/s |
-|---|---:|---:|---:|---:|
-| S0 Turingrade | 5.27e-1 | 1.32e24 | 1.32e24 | 6.49e7 |
-| S1 | 5.50e1 | 1.38e26 | 1.38e26 | 6.36e6 |
-| S2 active mass | 4.03e3 | 1.01e28 | 1.01e28 | 7.43e5 |
-| S3 | 7.00e21 | 1.76e46 | 6.23e42 | 4.14e1 |
-| S4 Jupiter mass | 1.90e27 | 4.77e51 | 3.98e45 | 1.05e-1 |
-| S5 hypernode | 1.93e30 | 4.84e54 | 1.27e47 | 3.29e-3 |
-| S6 cluster | 1.37e33 | 3.44e57 | 3.38e48 | 1.23e-4 |
+| Comparison budget | Total kg | Aggregate op/s | Pipelined op/s | Coherent op/s | Integrated light limit (layers/s) | Coherent turnover limit (layers/s) |
+|---|---:|---:|---:|---:|---:|---:|
+| S0 Turingrade | 5.27e-1 | 1.82e23 | 1.82e23 | 1.82e23 | 1.49e8 | 1.41e7 |
+| S1 | 5.50e1 | 1.89e25 | 1.89e25 | 1.89e25 | 1.46e7 | 1.41e7 |
+| S2 active mass | 4.03e3 | 1.39e27 | 1.39e27 | 1.38e27 | 1.70e6 | 1.74e6 |
+| S3 | 7.00e21 | 2.41e45 | 5.18e42 | 5.54e40 | 4.14e1 | 4.14e1 |
+| S4 Jupiter mass | 1.90e27 | 6.53e50 | 4.14e45 | 3.98e43 | 1.05e-1 | 1.05e-1 |
+| S5 hypernode | 1.93e30 | 6.64e53 | 1.32e47 | 1.32e45 | 3.29e-3 | 3.29e-3 |
+| S6 cluster | 1.37e33 | 4.72e56 | 3.52e48 | 3.52e46 | 1.23e-4 | 1.23e-4 |
 
 Sandberg’s Zeus specifies both mass and radius. Its mean density falls below the zero-pressure density of solid diamond. The homogeneous solid TOV solution therefore has a smaller radius. To fit both specifications we also solve a barotrope with persistent internal space, $\rho_{bulk}(P)=f\rho_C(P)$, and solve for $f$. This effective closure describes one possible wiring interior. Pore stability requires a material model of its own. Neither pressure calculation calls for a carbon phase transition. The wiring estimate uses the surface mean chord, link cross section, mean degree, fraction of distant links and node volume in Sandberg’s appendix. The processing and storage maxima there allocate the same nodes to alternative uses. [Sandberg, Appendix 10](https://www.orionsarm.com/fm_store/Brains2.pdf)
 
@@ -358,7 +358,7 @@ Every numerical row above is rendered from a named cell in `src/table.rs`. Space
 | Human, Turingrade and Superturingrade | `audit_s0_to_s3_table`, three S0 records including backup, packaging, endpoint and thermal cells | `table::tests::every_published_cell` |
 | S1, S2 and S3 | Same function, all named working state, backup, sublevel, shell and broadcast cells | `table::tests::every_published_cell` |
 | Zeus, Uranos and Chronos | `audit_sandberg`, including `fitted_TOV_pressure` and `solid_TOV_pressure` from `eos::SubstrateEos` | `table::tests::every_published_cell`, `eos::tests::structure_and_turning_points` |
-| S0–S6 frontier comparison | `frontier_mass_anchors`, `MassAnchor.aggregate` and `.integrated` rates and serial depth | `table::tests::optimized_anchor_cells` |
+| S0–S6 frontier comparison | `frontier_mass_anchors`, `MassAnchor.aggregate`, `.integrated` and `.coherent` rates, integrated serial depth and coherent turnover limit | `table::tests::optimized_anchor_cells` |
 | S6b | `isco_radiator` and `audit_isco`, all local and distant quantities | `table::tests::every_published_cell`, `table::tests::isco_balance_rejects_both_directions` |
 | Find 7 | `audit_hypernode`, all population, luminosity, specific-power and lifetime cells | `table::tests::every_published_cell` |
 

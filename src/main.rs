@@ -18,14 +18,14 @@ use toposophy::units::{consts::*, Dim, Qty};
 fn print_frontier(csv: bool) {
     let scenario = toposophy::frontier::Scenario::default();
     if csv {
-        println!("mass_kg,objective,architecture,device,limit,useful_ops_s,gate_ops_s,radius_m,serial_hz,tc_k,tr_k,tau_s,power_inf_w,area_m2,logic_kg,memory_kg,radiator_kg,plant_kg,fuel_kg,structure_kg,reserve_kg,trace_retained,sync_wait_s,alpha,memory_bits,nodes,mass_util,surface_util");
+        println!("mass_kg,objective,architecture,device,limit,useful_ops_s,gate_ops_s,radius_m,serial_hz,tc_k,tr_k,tau_s,power_inf_w,area_m2,logic_kg,memory_kg,radiator_kg,plant_kg,fuel_kg,structure_kg,reserve_kg,trace_retained,sync_wait_s,alpha,memory_bits,nodes,mass_util,surface_util,active_gates,one_way_diameter_s,dynamical_time_s,energy_per_useful_op_j,global_layer_ceiling_hz");
     } else {
         println!("\n=== REVERSIBLE MIND FRONTIER ===");
-        println!("       kg         aggregate op/s                  integrated op/s               global layers/s");
+        println!("       kg         aggregate op/s                  pipelined op/s       coherent op/s      coherent turnover/s");
     }
-    for (i, (a, b)) in scenario.mass_grid().into_iter().enumerate() {
+    for (i, [a, b, c]) in scenario.mass_grid_all().into_iter().enumerate() {
         if csv {
-            for d in [a, b] {
+            for d in [a, b, c] {
                 print!(
                     "{:.9e},{:?},{:?},{},{:?}",
                     d.mass_kg, d.objective, d.architecture, d.device, d.limit
@@ -54,20 +54,25 @@ fn print_frontier(csv: bool) {
                     d.nodes,
                     d.mass_utilization,
                     d.surface_utilization,
+                    d.active_gate_count,
+                    1. / d.serial_depth_hz,
+                    d.dynamical_time_s,
+                    d.local_energy_per_useful_op_j,
+                    d.global_layer_ceiling_hz(),
                 ] {
                     print!(",{v:.9e}");
                 }
                 println!();
             }
-        } else if i % 10 == 0 {
+        } else if i % 10 == 0 || a.mass_kg == toposophy::frontier::compact_peak().mass_kg || a.mass_kg == 1e36 {
             println!(
-                "  {:10.3e}  {:10.3e} {:14?}  {:10.3e} {:14?}  {:10.3e}",
+                "  {:10.3e}  {:10.3e} {:14?}  {:10.3e} {:14?}  {:10.3e} {:14?}  {:10.3e}",
                 a.mass_kg,
                 a.useful_ops_s,
                 a.architecture,
                 b.useful_ops_s,
                 b.architecture,
-                b.serial_depth_hz
+                c.useful_ops_s, c.architecture, c.global_layer_ceiling_hz()
             );
         }
     }
@@ -85,6 +90,18 @@ fn main() {
             "FC8 central phase boundary   {:.6e} kg   {:.6e} m",
             threshold.mass_kg, threshold.radius_m
         );
+        for d in toposophy::frontier::reference_stellar_designs() {
+            println!("{:?} {} at {:.9e} kg   R={:.6e} m   {:.6e} coherent op/s   Tc={:.6e} K   Tr={:.6e} K",
+                d.architecture, d.device, d.mass_kg, d.radius_m, d.useful_ops_s, d.local_core_k, d.local_radiator_k);
+        }
+        let mut quiet = toposophy::frontier::Scenario::default();
+        quiet.devices[2].spontaneous_hz /= 10.;
+        let peak = toposophy::frontier::compact_peak().mass_kg;
+        for mass in [peak, peak * (1. + 1e-5)] {
+            let d = quiet.optimize_objective(mass, toposophy::frontier::Objective::Coherent).unwrap();
+            println!("10 Hz compact residual flips, winning {:?} at {:.9e} kg   {:.6e} coherent op/s",
+                d.architecture, mass, d.useful_ops_s);
+        }
         return;
     }
     if std::env::args().nth(1).as_deref() == Some("--frontier") {

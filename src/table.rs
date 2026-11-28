@@ -837,6 +837,7 @@ pub struct MindDesignRow {
     pub storage_bits: Qty,
     pub photon_egress_bits_s: Qty,
     pub backup_time_s: Qty,
+    /// One-way diameter crossing, also the center-to-surface-to-center round trip.
     pub no_shortcut_rtt_s: Qty,
 }
 
@@ -906,6 +907,7 @@ pub struct MassAnchor {
     pub label: &'static str,
     pub aggregate: Design,
     pub integrated: Design,
+    pub coherent: Design,
 }
 
 /// For S4–S6 these are comparison budgets, including the S5/S6 fuel reservoir.
@@ -922,11 +924,12 @@ pub fn frontier_mass_anchors() -> Vec<MassAnchor> {
     ]
     .into_iter()
     .map(|(label, m)| {
-        let (aggregate, integrated) = Scenario::default().optimize(m).unwrap();
+        let [aggregate, integrated, coherent] = Scenario::default().optimize_all(m).unwrap();
         MassAnchor {
             label,
             aggregate,
             integrated,
+            coherent,
         }
     })
     .collect()
@@ -934,16 +937,18 @@ pub fn frontier_mass_anchors() -> Vec<MassAnchor> {
 
 pub fn frontier_comparison_markdown(anchors: &[MassAnchor]) -> String {
     use std::fmt::Write;
-    let mut text=String::from("| Comparison budget | Total kg | Aggregate op/s | Integrated op/s | Global layers/s |\n|---|---:|---:|---:|---:|\n");
+    let mut text=String::from("| Comparison budget | Total kg | Aggregate op/s | Pipelined op/s | Coherent op/s | Integrated light limit (layers/s) | Coherent turnover limit (layers/s) |\n|---|---:|---:|---:|---:|---:|---:|\n");
     for a in anchors {
         writeln!(
             text,
-            "| {} | {:.2e} | {:.2e} | {:.2e} | {:.2e} |",
+            "| {} | {:.2e} | {:.2e} | {:.2e} | {:.2e} | {:.2e} | {:.2e} |",
             a.label,
             a.integrated.mass_kg,
             a.aggregate.useful_ops_s,
             a.integrated.useful_ops_s,
-            a.integrated.serial_depth_hz
+            a.coherent.useful_ops_s,
+            a.integrated.serial_depth_hz,
+            a.coherent.global_layer_ceiling_hz()
         )
         .unwrap();
     }

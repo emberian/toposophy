@@ -34,6 +34,8 @@ pub struct Body {
     pub central_pressure_pa: f64,
     pub central_density_kg_m3: f64,
     pub central_phase: Phase,
+    /// Enclosed mass on the high-pressure side of the first carbon phase boundary.
+    pub post_fc8_mass_kg: f64,
 }
 
 fn bisect(mut lo: f64, mut hi: f64, below: impl Fn(f64) -> bool) -> f64 {
@@ -248,6 +250,7 @@ impl SubstrateEos {
                     / (r * (r - 2.0 * G.val * m / C2)),
             )
         };
+        let mut post_fc8_mass_kg = 0.;
         // Locate each interface before continuing on its low-pressure side.
         for floor in [SC_TRANSITION_PA, FC8_LIMIT_PA, 0.] {
             if floor >= p || (floor > 0. && self != Self::ColdCarbon) {
@@ -275,6 +278,9 @@ impl SubstrateEos {
                 if pn <= floor {
                     let end = bisect(0., h, |step| rk(step).1 > floor);
                     m = rk(end).0;
+                    if floor == FC8_LIMIT_PA {
+                        post_fc8_mass_kg = m;
+                    }
                     r += end;
                     p = floor.next_down();
                     break;
@@ -289,6 +295,7 @@ impl SubstrateEos {
             central_pressure_pa: pc,
             central_density_kg_m3: self.sample(pc).rho * fill,
             central_phase: self.phase(pc),
+            post_fc8_mass_kg,
         })
     }
 

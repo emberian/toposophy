@@ -1,37 +1,46 @@
 # The mind frontier
 
-A kilogram buys gate sites, memory, radiator area, support and a share of the power supply. What it buys in useful operations depends on how often the workload needs a distant result. Across the reference mass grid a distributed diamond device wins on aggregate throughput and on the globally coupled workload. At the largest mass the two optima differ by over ten orders of magnitude. The integrated design spends most of its energy keeping live state recoverable during communication.
+At the $2.151\,M_\odot$ TOV mass limit, the reference compact star has a radius of 11.73 km. Put just 0.001% more mass into the same family and two long-lived nodes need an enclosing radius of 3.14 million km. Their globally mixed gate rate falls by five orders of magnitude. The best architecture for one globally mixed state depends on the hardware available. An orbital diamond array already leads at this mass in the reference model. With a tenfold reduction in residual compact-register errors, the single star wins at the peak and the overall curve drops by a factor of 4.62.
 
-Run `cargo run --release --quiet -- --frontier` for both optimized designs at each of 91 logarithmic masses from a gram through $10^{36}$ kg. The CSV includes the physical and useful rates, radius, serial depth, both temperatures, proper switching period, distant luminosity, all mass allocations, storage, trace retention and constraint utilizations. `--frontier-boundaries` refines the default crossovers. `Scenario::optimize` accepts other power supplies, materials and workloads. These are conditional upper estimates for the modeled architectures. Neither a universal optimum over physical devices nor a numerical measure of intelligence follows from mass alone.
+The three curves below count different workloads. **Aggregate** sums independent operations, **Integrated** pipelines streams with occasional distant dependencies, and **Coherent** bounds the clock of every participating gate by the time needed to mix state across the whole design. All rates are useful forward operations per distant second. The comparison uses the full specified mass for each architecture. With a budget that permits parking surplus mass outside the mind, the best achievable rate is the running maximum over smaller designs.
+
+Run `cargo run --release --quiet -- --frontier` for all three designs at 91 logarithmic masses from a gram through $10^{36}$ kg, plus points immediately below, at and above four phase or stellar boundaries. The CSV includes physical and useful rates, radius, serial depth, temperatures, proper switch time, distant luminosity, mass partitions, storage, retained trace fraction and budget utilization. `--frontier-boundaries` refines the crossovers and prints the stellar comparisons. `Scenario::optimize_all` evaluates arbitrary in-range masses and `optimize_objective` selects a single workload.
 
 ## Gate physics
 
-For a forward physical gate operating for a proper time $\tau$, with a cold bath $T_c$ and a radiator at $T_r\ge T_c$, the local radiator heat is
+A refrigerator removing heat $Q_c$ across a temperature lift needs reversible work $Q_c(T_r/T_c-1)$. At second-law efficiency $0<\eta_{II}\le1$ the actual work is larger by $1/\eta_{II}$. The local radiator rejects both the cold heat and the work. With $T_r\ge T_c$ its heat per physical gate is
 
 $$
-E_g=\frac{T_r}{\eta_C T_c}\left[\frac{\xi(T_c)}{\tau}+k_BT_c\ln2\,s(T_c)\tau\right].
+\Pi=1+\frac{T_r/T_c-1}{\eta_{II}},\qquad
+E_g=\Pi\left[\frac{\xi_{\rm visc}(T_c)}{\tau}+\varepsilon_h(T_c)
+                +s(T_c)k_BT_c\ln2\,\tau\right].
 $$
 
-Here $s$ is the entropy rate of the error syndrome in bit/s per live lane. The heat multiplier is the specified fractional-efficiency model for total heat disposal. A reversible refrigerator at unit efficiency rejects $Q_c T_r/T_c$ to the warm sink. The reference efficiency also charges losses when the two baths have equal temperature. Logical output or discarded history adds $\gamma_{alg} k_B T_r\ln2$ per useful operation. Frank discusses the competition between adiabatic dissipation and leakage. The following action coefficients are derived from specific response models. Their numerical parameters are illustrative engineering inputs. [Frank, accepted manuscript](https://cise.ufl.edu/research/revcomp/physlim/plpaper.html)
+At equal temperatures $\Pi=1$ for every efficiency. At unit efficiency $\Pi=T_r/T_c$. At large lift $\Pi\sim T_r/(\eta_{II}T_c)$. The reference uses $\eta_{II}=0.5$. An algorithmic erasure performed at the warm sink adds $k_BT_r\ln2$ per discarded bit. Frank treats the competition between adiabatic loss and leakage. The parameters below specify candidate devices, including assumptions a materials measurement could change. [Frank](https://cise.ufl.edu/research/revcomp/physlim/plpaper.html)
 
-| Gate | Action $\xi$ in J s | Reference parameters |
+| Gate | Viscous or resistive action $\xi$ (J s) | Reference inputs |
 |---|---|---|
-| Diamond mechanical mode | Uniform stroke $d$ against viscous damping $b=m_{eff}\omega/Q$ dissipates $\int b\dot x^2dt=b d^2/\tau$. | $m_{eff}=10^{-22}$ kg, $\omega=2\pi\,10^{10}$ rad/s, $d=1$ nm, $Q^{-1}=10^{-5}+10^{-4}(T_c/100\,\mathrm K)^3$. Complete gate mass $3\times10^{-21}$ kg. |
-| Damped Josephson phase gate | Integrating $V^2/R$ for a uniform phase ramp with $V=(\Phi_0/2\pi)\dot\phi$ gives $\xi=(\Phi_0\Delta\phi/2\pi)^2/R$. | One flux quantum, effective loss resistance $1000\,\Omega$, gate mass $10^{-18}$ kg, core at most 8 K. |
-| Compact spin gate | A moment tracking a slowly rotating field with lag angle $t_{rel}\dot\theta$ dissipates $E_{align}t_{rel}\dot\theta^2$. Thus $\xi=E_{align}t_{rel}(\Delta\theta)^2$. | $E_{align}=10^{-15}$ J, $t_{rel}=10^{-18}$ s, angle $\pi$, gate mass $10^{-23}$ kg. This is a hypothetical dissipative collective degree of freedom in the compact substrate. |
+| Diamond mechanical | A uniform stroke $d$ against viscous drag $b$ loses $bd^2/\tau$. We calibrate $b=m_{eff}\omega Q_{v,ref}^{-1}(T_c/T_{ref})^3$. | $m_{eff}=10^{-22}$ kg, $\omega=2\pi\,10^{10}$ rad/s, $d=1$ nm, $Q_{v,ref}^{-1}=10^{-4}$ at 100 K. Complete gate mass $3\times10^{-21}$ kg. |
+| Josephson phase | Integrating $V^2/R$ for a phase ramp gives $\xi=(\Phi_0\Delta\phi/2\pi)^2/R$. | One flux quantum, shunt $1000\,\Omega$, $10^{-18}$ kg/gate, core up to 8 K. |
+| Compact spin | For a moment following a rotating field with a response lag, $\xi=E_{align}t_{rel}(\Delta\theta)^2$. | $10^{-15}$ J, $10^{-18}$ s, angle $\pi$, $10^{-23}$ kg/gate. The compact collective register is hypothetical. |
+| Conducting carbon, $^{13}$C spin | Same rotating-field action with $E_{align}=\hbar\omega$, $\omega=2\pi\,10^8$ rad/s, $t_{rel}=10^{-9}$ s and angle $\pi$. | $2\times10^{-23}$ kg/gate, 10 ns minimum stroke, $Q_h=3\times10^7$, $10^{-22}$ J minimum drive. |
+| Conducting carbon, electron-damped lattice | Mechanical action with $m_{eff}=2\times10^{-24}$ kg, $\omega=2\pi\,10^{12}$ rad/s, $d=10^{-11}$ m and $Q_v^{-1}(T_c)=10^{-3}(T_c/100\,\mathrm K)^2$. | $2\times10^{-23}$ kg/gate, $Q_h=100$, $10^{-20}$ J minimum drive. |
 
-For a measured resonator, insert the mode mass, angular frequency, displacement and **energy** quality factor into `ActionModel::Mechanical`. A phonon lifetime from a collision calculation must correspond to that mode and loss convention. A lattice linewidth alone does not determine the device mass, stroke, interfaces or control losses. Josephson resistance is the dissipative shunt seen by the driven mode. A measured spin response can replace the specified relaxation time.
+**Loss per half-cycle.** A loss angle $1/Q_h$ dissipates $2\pi E_{sig}/Q_h$ per full cycle. A switching half-cycle costs $\varepsilon_h=\pi E_{sig}/Q_h$. We take $E_{sig}=\max[E_{drive,min},u_{ret}(\hbar\omega/2)\coth(\hbar\omega/2k_BT_c)]$. This interpolates between zero-point and thermal mode energy with an assumed retention margin $u_{ret}=40$. Fit viscous drag and the structural loss angle separately over the operating band. The required stored signal energy, device stroke and drive floor also need device-specific measurements. Structural loss is frequency independent only over the range where that description holds. [Saulson](https://doi.org/10.1103/PhysRevD.42.2437) · [Nanobeam loss-angle measurement](https://arxiv.org/abs/1703.07134)
 
-The error process has rate $\lambda=\Gamma_0+\nu_a\exp[-\Delta/(k_BT_c)]$. Independent Poisson flips sampled every $\delta$ give an odd-parity probability $p=(1-e^{-2\lambda\delta})/2$. A recoverable binary syndrome stream needs $s=H_2(p)/\delta$ bits/s after ideal compression. Multiple independent checks or an inefficient decoder can increase this cost. We require $p\le0.01$ and assume a code capable of reliable recovery there. The device parameters specify $\Gamma_0$, attempt frequency, barrier and correction cadence. The default mechanical device uses $0.01$ Hz, $10^{11}$ Hz, $3500\,k_B\,\mathrm K$ and $10^{-8}$ s. The cold residual represents spontaneous or anharmonic errors and is device-dependent. For this model $s\tau$ grows as the operation slows even at zero thermal activation. Dedicated decoder work, interconnect losses, memory leakage beyond protected live lanes and finite gate yield would lower achievable useful throughput.
+For reference diamond at 4 K the drive floor $10^{-20}$ J exceeds the thermal retention requirement. With $Q_h=10^7$ the result is $3.14\times10^{-27}$ J per passive half-cycle. The viscous action is $4.02\times10^{-38}$ J s, so $\tau_h=\xi/\varepsilon_h=12.8$ ps. Above $\tau_h$ slowing the clock gives diminishing energy savings. At 18.11 K the thermal signal requirement overtakes the drive floor. The calculated loss scale consequently depends on temperature, drive and $Q_h$. The Josephson and compact-spin examples assume negligible structural loss in their respective operating bands.
 
-**Clock optimum.** In the adiabatic limit $N=M_{logic}/m_{dev}$ independent lanes can do $N/\tau$ gates/s. At local power $P$ the energy budget permits $P\eta_C T_c\tau/(T_r\xi)$. One constraint decreases with $\tau$ while the other increases. At their crossing,
+**Error erasure.** With residual flips $\Gamma_0$, attempt rate $\nu_a$ and barrier $\Delta$, the baseline flip rate is $\lambda=\Gamma_0+\nu_a e^{-\Delta/(k_BT_c)}$. Independent Poisson flips sampled every $\delta$ give an odd-parity probability $p=(1-e^{-2\lambda\delta})/2$. Ideal syndrome compression costs $s=H_2(p)/\delta$ bits/s per live lane, including information in the no-error outcomes. We require $p\le0.01$ and assume recovery at that rate. Diamond uses $\Gamma_0=0.01$ Hz, $\nu_a=10^{11}$ Hz, $\Delta/k_B=3500$ K and $\delta=10^{-8}$ s. Error heat continues to accrue while a lane waits. Decoder work, interconnect dissipation and leakage of archival memory would reduce achievable throughput.
+
+In the conducting-carbon spin hypothesis, conduction electrons also relax a $^{13}$C nucleus. The independent-electron Korringa relation gives $T_1TK_s^2=S=\hbar(\gamma_e/\gamma_{13})^2/(4\pi k_B)$. For symmetric flips in the high spin-temperature limit the additional flip rate is $1/(2T_1)=K_s^2 T/(2S)$. The illustrative spin Knight shift $K_s=10^{-4}$ gives $1.20\times10^{-3}$ Hz/K. A measured Knight shift or correlation correction would change this term. This model presupposes mobile carriers and addressable spins in the high-pressure region. [Korringa](https://doi.org/10.1016/0031-8914(50)90105-4)
+
+**Clock optimum.** For $N=M_{logic}/m_{dev}$ lanes and local radiator power $P$, the adiabatic-only capacities are $N/\tau$ and $P\tau/(\Pi\xi)$. Their crossing gives
 
 $$
-\tau_* = \sqrt{\frac{T_r\xi N}{\eta_C T_c P}},\qquad
-q_* = \sqrt{\frac{\eta_C T_c}{T_r}\frac{P N}{\xi}} .
+\tau_* = \sqrt{\frac{\Pi\xi N}{P}},\qquad q_* = \sqrt{\frac{PN}{\Pi\xi}} .
 $$
 
-At fixed power adding lanes makes the clock slower as $N^{1/2}$ and the aggregate rate higher as $N^{1/2}$. A fixed light delay then spans fewer clock periods. For an isolated gate with $s>0$ the minimum-energy clock is $\tau_E=\sqrt{\xi/(s k_B T_c\ln2)}$. Beyond it, slowing down increases heat per gate. The numerical clock solver reproduces the adiabatic crossing and the energy test checks both sides of $\tau_E$. [Margolus & Levitin](https://arxiv.org/abs/quant-ph/9710043) · [Lloyd](https://arxiv.org/abs/quant-ph/9908043)
+At fixed power the optimal clock period and useful parallel capacity both grow as $N^{1/2}$ in this limit. The isolated minimum-energy clock including syndromes is $\tau_E=\sqrt{\xi/(s k_B T_c\ln2)}$. Beyond it the error term grows faster than the remaining drag savings. The optimizer searches the full cold-temperature interval up to $\min(T_r,T_{c,max})$, including the passive endpoint. Even in the drag limit the minimized coefficient is $\Pi\xi$, and the other loss terms change its optimum. [Margolus & Levitin](https://arxiv.org/abs/quant-ph/9710043) · [Lloyd](https://arxiv.org/abs/quant-ph/9908043)
 
 ## Available matter
 
@@ -54,22 +63,37 @@ The nonrelativistic TFD branch uses the published pressure-density fit including
 
 A diamond monolith is eligible only up to the FC8 central boundary. The iron-host Josephson assembly has an assumed 1 GPa device qualification limit. For an orbital array the ambient-pressure devices reside on separate tiles. The outer radius must contain the specified total mass at the allowed mean fill and satisfy $R\ge GM/v_{max}^2$. The reference uses at most 1% of ambient diamond density and $v_{max}=0.01c$. It charges 8% of mass for support and an additional 12% for orbital infrastructure. Accessible compact nodes start at $0.8\,M_\odot$ by scenario choice. Above the TOV maximum a compact cluster uses $\lceil M/M_{TOV}\rceil$ separated equal-mass nodes. Its usable area is bounded by both the sum of node surfaces and the enclosing shell. The isolated-node lapse times the weak exterior lapse approximates the separated-cluster redshift.
 
+For post-FC8 carbon the integrator records the **enclosed** mass where pressure drops below 1.03 TPa. Only this mass can buy compressed logic and memory. A newly transformed center starts with essentially zero eligible mass. The model makes both candidate registers available through the carbon fusion cutoff. The spin variant counts 1.1% of carbon nuclei as $^{13}$C sites before the memory utilization factor. A small band gap or the absence of controllable spin states would further restrict these candidates. Carbon bodies retain the reference noncompact 1200 K radiator qualification.
+
+**Compact-node survival.** For a circular isolated binary of relative semimajor axis $a$, Peters gives
+
+$$
+t_{GW}=\frac{5c^5a^4}{256G^3m_1m_2(m_1+m_2)}.
+$$
+
+For identical masses the denominator contains $512G^3m^3$. Two $1.5\,M_\odot$ nodes at $a=4.4\times10^7$ m merge in **356 years**. Ten Gyr requires $a_{GW}=3.20\times10^9$ m. Initial eccentricity shortens the lifetime at fixed $a$. In the cluster model $R\ge a_{GW}N^{1/3}$ is an assumed conservative spacing rule, including for $N=2$. The other floors are the virial speed and volumetric packing limits. A stored supply uses its service life for inspiral, and an external supply specifies that horizon separately. [Peters, 1964](https://doi.org/10.1103/PhysRev.136.B1224)
+
+Managed orbits incur the orbital infrastructure mass charge. For an unguided many-body system we additionally require $t_{rh}=0.138\,N\sqrt{r_h^3/(GM)}/\ln(0.11N)\ge t_{life}$, with assumed half-mass radius $r_h=R/2$. The diffusion estimate applies here from $N=32$. An unguided binary uses the circular inspiral limit. Unguided multiples of 3–31 would require an explicit stable hierarchy outside this homogeneous family. Encounters, eccentricities and time-dependent routing require a dynamical model to establish long-term performance. [Equal-mass cluster relaxation](https://doi.org/10.1088/0067-0049/204/2/15)
+
 Monoliths use the homogeneous substrate mass-radius profile as a structural envelope. The thermal calculation treats the active layer at its surface lapse. Interior transport, cooling a compact object and sustaining an insulating or magnetically addressable circuit at these pressures would require their own designs. In orbital geometries capacities use a spherical escape envelope and a weak exterior field. Arbitrarily distant bare receivers could enlarge its geometric radius at essentially unchanged aggregate rate. The reported search extends to the radius whose full shell would use the entire mass as radiator film or to the required packing/orbit radius if larger.
 
 ## What the optimizer pays for
 
 Let $q$ be useful forward operations per distant second. Each produces $b$ trace bits, a fraction $z$ of which is retained for a workload-specified interval $t_h$. The reference streaming program can uncompute each retained bit with one inverse gate. It executes $g=1+bz$ physical gates per useful op and discards $b(1-z)+b_{IO}$ bits. This cost model identifies a workload explicitly. A different reversible schedule or a logically reversible input stream changes the answer.
 
-For a diameter-crossing dependency take $D=2R/c$, and set the synchronized fraction $f$ to zero for the aggregate objective or 0.01 for the integrated objective. Direct dependencies are serial within a lane. Independent lanes can overlap work. The necessary gate count and storage are
+Throughout, $D=2R/c$ is the **one-way diameter crossing** from one antipode to the other. It also equals the center–surface–center round trip in flat space. An antipode-to-antipode round trip takes $2D=4R/c$. The serial depth of a sequence of diameter-dependent layers is at most $1/D$ per distant second. Routing, processing and strong-field propagation can increase the delay.
 
-$$
- N=q(g\tau/\alpha+fD),\qquad
- I=q\left[g\tau/\alpha+fD+bzt_h+f b_{msg}D\right].
-$$
+| Objective | Live gate lanes $N$ | Storage in bits $I$ | Timing |
+|---|---|---|---|
+| Aggregate | $qg\tau/\alpha$ | $N+qbzt_h$ | Independent forward operations |
+| Integrated (pipelined) | $q(g\tau/\alpha+fD)$ | $N+qbzt_h+qf b_{msg}D$ | A fraction $f=0.01$ of useful ops waits for a distant dependency. Other lanes continue. |
+| Coherent (global mixing) | $qg\tau/\alpha$ | $N+qbzt_h+qg b_{msg}D$ | Every physical layer exchanges state across the design. $\tau/\alpha\ge D/\kappa$, hence $qg\le\kappa N/D$. |
 
-One live state bit belongs to each lane. The last term is the bandwidth-delay product for the unfinished distant messages. It enforces $q f b_{msg}\le I_{flight}/D$. The $fD$ stall term limits useful progress even if message buffers are cheap. Across the whole mind a succession of diameter-dependent layers has serial depth at most $1/D$, in layers/s. The integrated solution also requires $D+g\tau/\alpha\le k_{dyn}/\sqrt{G\bar\rho}$. This deadline changes with the design. We use $k_{dyn}=1$ and the optimistic diameter light time; actual routing and strong-field delays can be longer. The default trace is 0.25 bits/op held for 1 ms, each message carries 64 bits, and irreducible output costs $10^{-5}$ bits/op.
+There is one live state bit per active lane. Trace bits are archival, and the last storage term holds messages in flight. In Coherent the exchange overlaps the layer clock and every physical operation issues a message. At the default $\kappa=1$ a lane can take at most one physical step per diameter crossing. This models an ideal global exchange with sufficient links. An arbitrary all-to-all workload would need its own traffic matrix. The reference trace is 0.25 bit/op kept for 1 ms, with 64 bits per message and $10^{-5}$ irreducible output bits/op.
 
-While a lane waits it continues to accumulate random errors. Its additional heat per useful operation is $s k_BT_r\ln2\,\alpha fD/\eta_C$. Call the resulting total local heat per useful operation $E$. Then $P_{loc}=q E/\alpha$ and $P_\infty=\alpha^2P_{loc}$. Radiator area is $A=P_{loc}/[f_{esc}\sigma(T_r^4-(T_{CMB}/\alpha)^4)]$, with a 2.725 K background at infinity. Sheet mass is $A\sigma_{rad}$, including on the exposed exterior of a monolith. The reference film costs $10^{-3}$ kg/m², and the noncompact radiator material is limited to 1200 K. The compact surface has a separate optimistic emission ceiling. The Schwarzschild escape cone and proper-time conversion are derived in [the table audit](TABLE_S0_S3.md).
+For $\tau_{dyn}=1/\sqrt{G\bar\rho}$, substituting $\bar\rho=3M/(4\pi R^3)$ gives $D/\tau_{dyn}=\sqrt{3/(2\pi)}\sqrt{R_s/R}<0.691$ for every exterior radius. A signal-only deadline of one dynamical time is automatically satisfied under this flat crossing estimate. Integrated additionally requires $D+g\tau/\alpha\le k_{dyn}\tau_{dyn}$ when $f>0$. Coherent requires $\max(D,\tau/\alpha)\le k_{dyn}\tau_{dyn}$ because exchange overlaps the physical layer. A sufficiently slow gate or an explicitly tighter $k_{dyn}$ can bind either design. The reference uses $k_{dyn}=1$.
+
+For Integrated, heat during a stall adds $\Pi\,s k_BT_c\ln2\,\alpha fD$ per useful op. Together with $gE_g$ and the warm algorithmic erasures this gives total local heat $E$. Then $P_{loc}=qE/\alpha$, $P_\infty=\alpha^2P_{loc}$ and $A=P_{loc}/[f_{esc}\sigma(T_r^4-(T_{CMB}/\alpha)^4)]$. The background is 2.725 K at infinity. Film costs $10^{-3}$ kg/m², including the monolith exterior. Noncompact surfaces reach at most 1200 K. Compact stars have a separate optimistic $10^8$ K emission ceiling. [Schwarzschild escape cone](TABLE_S0_S3.md)
 
 Logic costs $N m_{dev}$. Memory costs $I m_{site}/\eta_{site}$ with 5% site utilization and pays for independent material. Carbon and iron use atomic sites and the compact model assumes a baryon-scale site. Total memory also satisfies the Bekenstein bound. The physical switching period must exceed both the device response time and $h/(4E_{drive})$. The total physical gate rate must respect the redshifted Lloyd ceiling. The long-chain ML ceiling is available separately for workloads that count distinct global states.
 
@@ -79,43 +103,72 @@ The default stored supply charges a plant at $10^4$ W/kg of local power and fuel
 
 At fixed temperatures, geometry and retained trace fraction all demands scale linearly with $q$. Dividing demand per unit rate by available resource gives a reciprocal capacity $F_i=a_i\tau+b_i/\tau+d_i$. Minimize $\max_i F_i$ over the allowed clock interval. Its minimum is at a clock endpoint, an individual stationary point, or an intersection. Enumerating these roots solves the clock and the mass partition directly. Radius is profiled on a logarithmic interval including its endpoints. Four starting points of bounded pure-Rust COBYLA then search the temperatures and trace fraction in each eligible architecture. Numerical comparisons across branches select the larger useful rate. Active budget fractions in the CSV expose coincident constraints that would look like a single limit if only the last floating-point comparison were printed. [COBYLA](https://docs.rs/cobyla/1.0.4/cobyla/fn.minimize.html)
 
-The aggregate optimum spends about 65.4% of its reference mass on fuel, 12.7% on radiators and 1.90% on gate lanes. Its sink and core are both near 3.92 K, above the incoming background. Its clock is about 2.01 µs. With unchanged specific costs, extensive resources give $q_A\propto M$ in the weak-field limit. The calculated coefficient is $2.513\times10^{24}$ useful op/s/kg across the grid. More mass here purchases more power as well as more gates. The square-root result at *fixed* power describes a different experiment.
+The aggregate optimum has a passive 5.86 K sink, a 70.8 ns proper clock and $q_A/M=3.44\times10^{23}$ useful op/s/kg. About 77.6% of the mass buys fuel and 2.42% buys film. A further 20% supports the orbital architecture. With a fixed service life the available power grows with mass. The computed $q_A\propto M$ is thus consistent with the fixed-power square-root law.
 
-The integrated optimum uses the available mass and nearly all the enclosing radiating area. The table gives the equalities that mark changes in the reference solution. The brackets come from solving on the winning branch, relaxing the specific constraint when necessary. Their width describes numerical root refinement. Material uncertainty and the local nonlinear search limit their physical precision.
+The brackets below resolve changes on the best branches found by the search. Their widths describe numerical refinement. Uncertainty in the input device losses is larger.
 
-| Mass interval or crossover (kg) | Active physics on the integrated branch |
+| Mass (kg) | Change in the reference solution |
 |---|---|
-| $10^{-3}$ to $[1.81,1.82]\times10^8$ | Gate residence exceeds mean synchronization stall. Material and thermal budgets give nearly extensive scaling at the low-mass end. At the crossover $fD=g\tau/\alpha$. This is an equality of two costs in a smooth objective. |
-| Through $[4.79,4.82]\times10^{13}$ | Shorter paths justify hotter, smaller radiators. Core and radiator track one another until $T_r$ reaches the mechanical minimum of $\xi(T_c)/T_c$ at 36.84 K. The varying temperature, material losses and background flux produce a continuously varying slope. |
-| Through approximately $2.27\times10^{18}$ | The cold stage stays at its drag optimum and the radiator heats up. With fuel dominating, $P\propto M$. Then $T_r\propto M^{1/4}R^{-1/2}$. Heat per useful op is proportional to $T_r(a+bR)$, with $bR$ due to syndrome recovery during waits. Maximizing $q\propto M^{3/4}\sqrt R/(a+bR)$ gives $R=a/b$, $q\propto M^{3/4}$. Numerical radius is about 250 km in this regime. The solver locates contact with the packing floor at $[2.270,2.277]\times10^{18}$ kg. |
-| Through $[3.66,3.69]\times10^{22}$ | The fill constraint sets $R\propto M^{1/3}$, so $T_r\propto M^{1/12}$. The same reduced balance gives $q\propto M^{11/12}/(a+b'M^{1/3})$, tending toward exponent $7/12$ as waits dominate. The radiator reaches its specified material temperature before this asymptote is exact. |
-| Through $10^{36}$ | With fixed maximum $T_r$ and fuel-limited specific power, the enclosing area grows as $M$ and $R\propto M^{1/2}$. The growing syndrome expenditure during waits gives $q_B\propto M^{1/2}$ asymptotically. The serial layer rate scales as $M^{-1/2}$. The packing floor becomes slack. |
+| $[58.4,58.7]$ | The Coherent clock reaches one diameter crossing per physical layer. Below this crossover its device clock gives the tighter turnover limit. |
+| $[9.21,9.24]\times10^5$ | Integrated spends as long waiting as executing gates, $fD=g\tau/\alpha$. This equality marks a smooth change of costs. |
+| $[7.13,7.17]\times10^{12}$ to $[7.72,7.76]\times10^{13}$ | The Integrated passive sink is pinned near 18.11 K at the transition between drive-limited and thermal retention energy. Solving either continuation of the loss law locates the ends. |
+| $[1.354,1.358]\times10^{15}$ | The short diameter of a solid FC8 body lets it overtake orbital diamond for Coherent. Orbital diamond continues to win Integrated. |
+| $[4.67,4.69]\times10^{18}$ | The refrigerated Integrated solution overtakes the passive one. Its smaller radius reduces synchronization stalls. |
+| $[5.85,5.88]\times10^{19}$ | The enclosing area of the orbital architecture again makes it the best Coherent candidate. |
+| $[4.08,4.11]\times10^{20}$ | The Integrated radius reaches the 1% packing floor. |
+| $[3.66,3.69]\times10^{22}$ | The Integrated radiator reaches 1200 K. Above this mass expansion supplies area at fixed temperature. |
 
-These powers are exact exponents of their stated limiting balances. The full problem includes finite switching costs, background radiation and redshift. There is no exact power law throughout the smooth crossovers. Neither the quantum ceiling, the Bekenstein ceiling nor the dynamical deadline becomes the active constraint on the winning reference branch. A carbon monolith loses FC8 eligibility at $6.9723\times10^{25}$ kg and radius 14,938 km. Orbital tiles remain in the low-pressure phase across that mass. The allowed compact branch is too costly in area or gate dissipation to win this comparison.
+**Why a radius plateau survives.** In the fuel-dominated, thermally limited regime $P\propto M$ and $T_r\propto M^{1/4}/\sqrt R$. When the fixed gate loss and the syndrome cost of a stall give $E\simeq T_r(a+bR)$, the useful rate is proportional to $M^{3/4}\sqrt R/(a+bR)$. Differentiation gives $R=a/b$ and $q\propto M^{3/4}$. The earlier solution at $f=0.01$ treated all mechanical loss as viscous and gave a radius of about **250 km**. The separated loss channels change $a/b$. Between $2.15\times10^{14}$ and $3.16\times10^{16}$ kg the new passive solution goes from **1,290 to 1,440 km**, with a measured exponent of **0.752**. Near thermal activation and the transition to refrigeration the radius varies appreciably. The earlier run is reproducible at commit `8826119`.
 
-### Numerical frontier
+With the packing floor active, $R\propto M^{1/3}$ and $T_r\propto M^{1/12}$. In the reduced balance this gives $q\propto M^{11/12}/(a+b'M^{1/3})$. At the hot-skin limit, fuel and radiating area both scale with $M$, so $R\propto M^{1/2}$. The error-erasure heat of a live lane is proportional to its residence time. At large $D$ this time approaches $fD$ for Integrated and $D$ per physical tick for Coherent. Both rates approach $M^{1/2}$ in the sampled regime, while their global serial limits fall as $M^{-1/2}$. Coherent still admits parallel changes to many bits in one state turnover. Neither a turnover frequency nor a useful gate count alone specifies a cognitive capability.
 
-Both rate columns count useful forward operations per distant second. The final columns belong to the separately optimized integrated design. Global layers/s bounds a *serial* sequence of distant dependencies. Large numbers of independent local operations can fit within one layer.
+### Three numerical frontiers
 
-| Mass (kg) | Aggregate (op/s) | Integrated (op/s) | Integrated radius (m) | Radiator (K) | Global layers/s |
-|---:|---:|---:|---:|---:|---:|
-| 0.001 | 2.51e+21 | 2.51e+21 | 0.101 | 3.92 | 1.49e+09 |
-| 1.08 | 2.71e+24 | 2.71e+24 | 3.3 | 3.92 | 4.54e+07 |
-| 1.17e+03 | 2.93e+27 | 2.93e+27 | 109 | 3.92 | 1.38e+06 |
-| 1.26e+06 | 3.16e+30 | 3.12e+30 | 3.52e+03 | 3.94 | 4.26e+04 |
-| 1.36e+09 | 3.42e+33 | 2.47e+33 | 8.11e+04 | 4.63 | 1.85e+03 |
-| 1.47e+12 | 3.69e+36 | 6.71e+35 | 2.19e+05 | 16.1 | 684 |
-| 1.58e+15 | 3.98e+39 | 1.31e+38 | 2.45e+05 | 87.5 | 611 |
-| 1.71e+18 | 4.3e+42 | 2.48e+40 | 2.49e+05 | 499 | 602 |
-| 1.85e+21 | 4.64e+45 | 2.76e+42 | 2.32e+06 | 935 | 64.5 |
-| 2e+24 | 5.01e+48 | 1.28e+44 | 4.64e+07 | 1.2e+03 | 3.23 |
-| 2.15e+27 | 5.41e+51 | 4.24e+45 | 1.52e+09 | 1.2e+03 | 0.0983 |
-| 2.33e+30 | 5.85e+54 | 1.39e+47 | 5.01e+10 | 1.2e+03 | 0.00299 |
-| 2.51e+33 | 6.31e+57 | 4.58e+48 | 1.65e+12 | 1.2e+03 | 9.11e-05 |
-| 1e+36 | 2.51e+60 | 9.14e+49 | 3.28e+13 | 1.2e+03 | 4.56e-06 |
+The upper line is Aggregate, the middle line Integrated and the lower line Coherent. The curves coincide at small masses to plotting precision. Both axes are base-ten logarithms. The CSV includes the extra stellar-boundary samples used in the comparison below.
 
-### What changes across the OA levels
+```mermaid
+xychart-beta
+    x-axis "log10 mass (kg)" -3 --> 36
+    y-axis "log10 useful operations per distant second" 20 --> 60
+    line [20.54, 22.70, 24.87, 27.04, 29.20, 31.37, 33.54, 35.70, 37.87, 40.04, 42.20, 44.37, 46.54, 48.70, 50.87, 53.04, 55.20, 57.37, 59.54]
+    line [20.54, 22.70, 24.87, 27.04, 29.20, 31.37, 33.52, 35.57, 37.38, 39.01, 40.46, 42.01, 43.43, 44.56, 45.64, 46.73, 47.81, 48.89, 49.98]
+    line [20.54, 22.70, 24.87, 27.04, 29.19, 31.25, 33.08, 34.72, 36.19, 37.77, 39.14, 40.16, 41.38, 42.46, 43.63, 44.73, 45.81, 46.89, 47.98]
+```
 
-The S0–S2 source rows tie capability to biological equivalence, upload density and a chip count. Their masses fall on the almost extensive part of both reference curves. At the S3 lunar mass the integrated design is already on the packing floor. More mass buys a higher aggregate rate, while the global layer rate has fallen to tens per second. At the S4 Jupiter budget the reference integrated radiator has reached its temperature ceiling and the cold carbon monolith has passed the FC8 boundary. The S5 fuel reservoir and the S6 cluster scale extend the same constrained trend. The stipulated jumps between OA levels do not emerge as jumps in thermodynamic or causal constraints. The ISCO shell answers a separate accretion-powered heat-budget question. Section 4 of the table gives both optimized rates at each OA mass. [Reconstructed cells and mass comparisons](TABLE_S0_S3.md) · [OA brain sizes](https://www.orionsarm.com/eg-article/4a53a8f690f09) · [OA Hypernode](https://www.orionsarm.com/eg-article/484737879bb05)
+| Mass (kg) | Aggregate (op/s) | Integrated (op/s) | Coherent (op/s) | Integrated radius (m) | Coherent radius (m) | Coherent turnover limit (Hz) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.001 | 3.44e+20 | 3.44e+20 | 3.44e+20 | 0.0439 | 0.0439 | 1.41e+07 |
+| 1.08 | 3.72e+23 | 3.72e+23 | 3.72e+23 | 1.44 | 1.44 | 1.41e+07 |
+| 1.17e+03 | 4.01e+26 | 4.01e+26 | 4.01e+26 | 47.3 | 46.7 | 3.21e+06 |
+| 1.26e+06 | 4.33e+29 | 4.33e+29 | 4.07e+29 | 1.55e+03 | 1.14e+03 | 1.32e+05 |
+| 1.36e+09 | 4.68e+32 | 4.59e+32 | 2.54e+32 | 4.7e+04 | 5.24e+03 | 2.86e+04 |
+| 1.47e+12 | 5.05e+35 | 3.72e+35 | 5.21e+34 | 3.45e+05 | 1.09e+04 | 1.38e+04 |
+| 1.58e+15 | 5.46e+38 | 1.08e+38 | 6.02e+36 | 1.35e+06 | 4.76e+03 | 3.15e+04 |
+| 1.71e+18 | 5.89e+41 | 1.61e+40 | 8.66e+38 | 5.69e+06 | 4.88e+04 | 3.07e+03 |
+| 1.85e+21 | 6.36e+44 | 2.09e+42 | 2.57e+40 | 2.32e+06 | 2.32e+06 | 64.5 |
+| 2e+24 | 6.87e+47 | 1.31e+44 | 1.07e+42 | 4.64e+07 | 4.64e+07 | 3.23 |
+| 2.15e+27 | 7.42e+50 | 4.41e+45 | 4.25e+43 | 1.52e+09 | 1.52e+09 | 0.0983 |
+| 2.33e+30 | 8.01e+53 | 1.45e+47 | 1.45e+45 | 5.01e+10 | 5.01e+10 | 0.00299 |
+| 2.51e+33 | 8.65e+56 | 4.76e+48 | 4.76e+46 | 1.65e+12 | 1.65e+12 | 9.11e-05 |
+| 1e+36 | 3.44e+59 | 9.5e+49 | 9.5e+47 | 3.28e+13 | 3.28e+13 | 4.56e-06 |
 
-Changing only the allowable noncompact skin temperature to 2000 K makes a carbon monolith the best integrated candidate at $10^{22}$ kg in this search. Its smaller diameter pays for the hotter surface under that material assumption. The substrate ranking also depends on action, response time and error rate. The large-mass exponent depends on protecting live state during a global dependency. Setting the synchronization fraction to zero removes this cost and recovers the aggregate objective. Setting a fixed external luminosity removes the extensive fuel supply. The equations specify how to recalculate each case without assigning a new energy per reversible op.
+### Resolving the TOV discontinuity
+
+The extra samples prevent a logarithmic mass grid from skipping the narrow single-body window. Under the reference 100 Hz compact residual flip rate, orbital diamond leads throughout that window. At $0.99999\,M_{TOV}$, $M_{TOV}$ and $1.00001\,M_{TOV}$ its coherent rates are $1.963950$, $1.963957$ and $1.963969\times10^{45}$ op/s respectively (all three share the same power of ten).
+
+| Mass | Coherent candidate | Radius (m) | Useful op/s |
+|---|---|---:|---:|
+| Carbon fusion cutoff, $1.364\,M_\odot$ | $^{13}$C spin | $1.82\times10^6$ | $3.83\times10^{40}$ |
+| Same mass | Coulomb lattice | $1.82\times10^6$ | $1.13\times10^{38}$ |
+| Same mass | Compact spin | $1.15\times10^4$ | $6.23\times10^{44}$ |
+| $M_{TOV}$ | Single compact star | $1.17\times10^4$ | $9.88\times10^{44}$ |
+| $1.00001\,M_{TOV}$ | Two compact nodes, 10 Gyr | $3.14\times10^9$ | $3.33\times10^{39}$ |
+| $M_{TOV}$ | Winning orbital diamond | $6.79\times10^{10}$ | $1.96\times10^{45}$ |
+
+At the carbon cutoff the compressed spin register beats the electron-damped lattice by a factor of 338. Both use the full permitted 1200 K surface temperature. The hypothetical compact surface can radiate at millions of kelvin. Raising the qualified temperature of a carbon-body radiator or changing the spin shift would test different material assumptions.
+
+Within the compact family the first binary loses a factor of about $2.97\times10^5$ in useful rate. The orbital alternative smooths over that loss in the default winning envelope. To test when it can affect **one optimized mind**, keep every geometry, lifetime and thermal parameter fixed and reduce only the compact register’s spontaneous flip rate from 100 to 10 Hz. A single star now wins at $M_{TOV}$ with $9.08\times10^{45}$ coherent op/s. Just above the peak, orbital diamond wins with $1.96\times10^{45}$, a **4.62-fold drop**. This sensitivity measures how much the answer depends on an unmeasured device property. Allowing a hybrid single star with an unused reservoir or a separately optimized mix of node masses would change the exact-mass comparison.
+
+### Comparison with Orion’s Arm
+
+The S0–S2 budgets lie on the nearly extensive part of the aggregate and pipelined curves. The coherent optimum already pays a whole-state timing cost at S2. At the S3 lunar budget the Integrated array is on the packing floor. By the S4 Jupiter budget the radiator is at its allowed temperature. At S5 the white-dwarf and compact-star families can enter, while the default winner remains an orbital design. At S6 there is ample parallel throughput even though a succession of whole-mind exchanges is slow. The ISCO shell in the audit uses an external accretion luminosity and answers a separate heat-budget question. The table gives all three optimizations and their timing limits at the same OA masses. [Reconstructed OA cells and mass comparisons](TABLE_S0_S3.md) · [Brain sizes](https://www.orionsarm.com/eg-article/4a53a8f690f09) · [Matrioshka Hypernode](https://www.orionsarm.com/eg-article/484737879bb05)
