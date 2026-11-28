@@ -12,10 +12,14 @@ use toposophy::oracles::{
 };
 use toposophy::pebble::{compile_bennett, IrrevStep, ReversibleMachine, STATE_WORDS};
 use toposophy::shortcuts::{audit_drashner_architecture, compare_ball_shortcut_topologies};
-use toposophy::table::{audit_s0_to_s3_table, audit_ultimate_chip, synthesize_consistent_hierarchy};
+use toposophy::table::{audit_s0_to_s3_table, audit_ultimate_chip, numerical_tables};
 use toposophy::units::{consts::*, Dim, Qty};
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--table-markdown") {
+        for row in numerical_tables() { println!("{}", row.markdown()); }
+        return;
+    }
     println!("=== 1. ULTIMATE CHIP FORENSIC AUDIT ===");
     let uc = audit_ultimate_chip();
     println!("  Mass:                   {}", uc.mass_kg);
@@ -35,18 +39,10 @@ fn main() {
         }
     }
 
-    println!("\n=== 3. PHYSICALLY CONSISTENT S0-S6 + SANDBERG HIERARCHY ===");
-    for d in synthesize_consistent_hierarchy() {
-        d.check_all_bounds().expect("all bounds satisfied");
-        println!(
-            "  {:44} irr={:.2e} op/s  rev={:.2e} op/s  stor={:.2e} bit  RTT={:.2e} s",
-            d.name,
-            d.max_irreversible_ops_s.val,
-            d.max_reversible_ops_s.val,
-            d.storage_bits.val,
-            d.no_shortcut_rtt_s.val
-        );
-    }
+    let isco = toposophy::table::isco_radiator();
+    isco.check_all_bounds().expect("ISCO equilibrium");
+    println!("\nStatic ISCO radiator   local {:.6e} K   distant {:.6e} erasures/s",
+        isco.radiator_temp_k.val, isco.max_irreversible_ops_s.val);
 
     println!("\n=== 4. CONSENSUS LATENCY & AGENT UNITY (tau_state = 0.1 s) ===");
     for (name, r_m, t_commit_s, xi) in evaluate_hierarchy_unity(0.1) {
