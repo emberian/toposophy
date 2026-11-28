@@ -95,12 +95,19 @@ pub struct TiplerOracleMetrics {
     pub interior_ops_analytic: Qty,
     /// Numerical Simpson quadrature cross-check of $\int \frac{2 E(\eta)}{h} \frac{a(\eta)}{c} d\eta$ `[op]`.
     pub interior_ops_quadrature_rad: Qty,
-    /// Bousso / Bekenstein-Hawking covariant throat bound $I_{\text{throat}} = \frac{\pi r_0^2 c^3}{G \hbar \ln 2}$ `[bit]`.
+    /// Bousso / Bekenstein-Hawking one-shot compact packet throat bound $I_{\text{pkt}} = \frac{\pi r_0^2 c^3}{G \hbar \ln 2}$ `[bit]`.
     pub throat_holographic_bits: Qty,
+    /// Full-lifetime holographic streaming bound $I_{\text{hol,stream}} = \frac{\pi^2 r_0 a_{\max} c^3}{G \hbar \ln 2}$ `[bit]`.
+    pub throat_holographic_stream_bits: Qty,
     /// Active photon readout bits over `dust_proper_lifetime_s` at `throat_power_w` via Smith Eq. (7).
     pub throat_photon_bits: Qty,
-    /// Planck-constant-free geometric exchange rate $\mathcal{X} = \frac{N_{\text{ops}}}{I_{\text{throat}}} = \frac{3 \ln 2}{4} (a_{\max}/r_0)^2$ `[op bit^-1]`.
+    /// Causal-diamond usable interior fraction from a single stationary comoving mouth (`0.77019` dust, `0.14868` rad).
+    pub causal_diamond_fraction_dust: f64,
+    pub causal_diamond_fraction_rad: f64,
+    /// Planck-constant-free geometric exchange rate $\mathcal{X} = \frac{N_{\text{ops}}}{I_{\text{pkt}}} = \frac{3 \ln 2}{4} (a_{\max}/r_0)^2$ `[op bit^-1]`.
     pub ops_per_holographic_bit: Qty,
+    /// Streaming holographic exchange rate $\frac{3 \ln 2}{4\pi} (a_{\max}/r_0)$ `[op bit^-1]`.
+    pub ops_per_holographic_stream_bit: Qty,
     pub ops_per_photon_bit: Qty,
 }
 
@@ -150,14 +157,23 @@ pub fn analyze_tipler_oracle(
         Qty::scalar(PI) * throat_radius.powi(2) * C.powi(3) / (G * HBAR * ln2_per_bit());
     let _ = throat_holographic_bits.in_dim(Dim::BIT);
 
+    let throat_holographic_stream_bits =
+        Qty::scalar(PI.powi(2)) * throat_radius * a_max * C.powi(3) / (G * HBAR * ln2_per_bit());
+    let _ = throat_holographic_stream_bits.in_dim(Dim::BIT);
+
     let throat_area = Qty::scalar(4.0 * PI) * throat_radius.powi(2);
     let photon_rate = smith_photon_bandwidth(throat_area, throat_power);
     let throat_photon_bits = photon_rate * dust_proper_lifetime_s;
     let _ = throat_photon_bits.in_dim(Dim::BIT);
 
+    let causal_diamond_fraction_dust = 0.5 + 8.0 / (3.0 * PI.powi(2));
+    let causal_diamond_fraction_rad = 0.25 - 1.0 / PI.powi(2);
+
     let ops_per_holographic_bit = interior_ops_analytic / throat_holographic_bits;
+    let ops_per_holographic_stream_bit = interior_ops_analytic / throat_holographic_stream_bits;
     let ops_per_photon_bit = interior_ops_analytic / throat_photon_bits;
     let _ = ops_per_holographic_bit.in_dim(Dim::int(0, 0, 0, 0, -1, 1));
+    let _ = ops_per_holographic_stream_bit.in_dim(Dim::int(0, 0, 0, 0, -1, 1));
 
     TiplerOracleMetrics {
         max_antipodal_diameter_m: max_diameter,
@@ -168,8 +184,12 @@ pub fn analyze_tipler_oracle(
         interior_ops_analytic,
         interior_ops_quadrature_rad,
         throat_holographic_bits,
+        throat_holographic_stream_bits,
         throat_photon_bits,
+        causal_diamond_fraction_dust,
+        causal_diamond_fraction_rad,
         ops_per_holographic_bit,
+        ops_per_holographic_stream_bit,
         ops_per_photon_bit,
     }
 }
