@@ -6,3 +6,4 @@ description = "Deriving the sizes, speeds, consensus latencies, and thermodynami
 license = "MIT OR Apache-2.0"
 
 [dependencies]
+rayon = "1.12"
