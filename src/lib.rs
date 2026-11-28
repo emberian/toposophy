@@ -1,6 +1,7 @@
 pub mod bounds;
 pub mod consensus;
 pub mod conveyor;
+pub mod dag_pebble;
 pub mod diversification;
 pub mod oracles;
 pub mod pebble;
