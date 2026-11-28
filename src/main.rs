@@ -12,41 +12,144 @@ use toposophy::oracles::{
 };
 use toposophy::pebble::{compile_bennett, IrrevStep, ReversibleMachine, STATE_WORDS};
 use toposophy::shortcuts::{audit_drashner_architecture, compare_ball_shortcut_topologies};
-use toposophy::table::{audit_s0_to_s3_table, audit_ultimate_chip, synthesize_consistent_hierarchy};
+use toposophy::table::{audit_s0_to_s3_table, audit_ultimate_chip, numerical_tables};
 use toposophy::units::{consts::*, Dim, Qty};
 
-fn main() {
-    println!("=== 1. ULTIMATE CHIP FORENSIC AUDIT ===");
-    let uc = audit_ultimate_chip();
-    println!("  Mass:                   {}", uc.mass_kg);
-    println!("  Smith Eq. (58) rate:    {} (canon: 5.09911e21 bit/s)", uc.smith_eq58_bit_rate);
-    println!("  Implied radiator temp:  {} (canon claims 300 K!)", uc.implied_radiative_temp_k);
-    println!("  300 K isothermal cap:   {}", uc.isothermal_300k_bit_rate);
-    println!("  Smith phonon I/O (2cm2):{} at T_ph = {}", uc.phonon_io_2cm2_bit_rate, uc.implied_phonon_temp_k);
-
-    println!("\n=== 2. S0 TO S3 CANON TABLE PROVENANCE ===");
-    for row in audit_s0_to_s3_table() {
-        println!("  [{}]", row.level);
-        for c in row.cells {
+fn print_frontier(csv: bool) {
+    let scenario = toposophy::frontier::Scenario::default();
+    if csv {
+        println!("mass_kg,objective,architecture,device,limit,useful_ops_s,gate_ops_s,radius_m,serial_hz,tc_k,tr_k,tau_s,power_inf_w,area_m2,logic_kg,memory_kg,radiator_kg,plant_kg,fuel_kg,structure_kg,reserve_kg,trace_retained,sync_wait_s,alpha,memory_bits,nodes,mass_util,surface_util,active_gates,one_way_diameter_s,dynamical_time_s,energy_per_useful_op_j,global_layer_ceiling_hz");
+    } else {
+        println!("\n=== REVERSIBLE MIND FRONTIER ===");
+        println!("       kg         aggregate op/s                  pipelined op/s       coherent op/s      coherent turnover/s");
+    }
+    for (i, [a, b, c]) in scenario.mass_grid_all().into_iter().enumerate() {
+        if csv {
+            for d in [a, b, c] {
+                print!(
+                    "{:.9e},{:?},{:?},{},{:?}",
+                    d.mass_kg, d.objective, d.architecture, d.device, d.limit
+                );
+                for v in [
+                    d.useful_ops_s,
+                    d.physical_gates_s,
+                    d.radius_m,
+                    d.serial_depth_hz,
+                    d.local_core_k,
+                    d.local_radiator_k,
+                    d.switch_s,
+                    d.power_infinity_w,
+                    d.area_m2,
+                    d.logic_kg,
+                    d.memory_kg,
+                    d.radiator_kg,
+                    d.plant_kg,
+                    d.fuel_kg,
+                    d.structure_kg,
+                    d.reserve_kg,
+                    d.retained_trace_fraction,
+                    d.sync_wait_s,
+                    d.lapse,
+                    d.memory_bits,
+                    d.nodes,
+                    d.mass_utilization,
+                    d.surface_utilization,
+                    d.active_gate_count,
+                    1. / d.serial_depth_hz,
+                    d.dynamical_time_s,
+                    d.local_energy_per_useful_op_j,
+                    d.global_layer_ceiling_hz(),
+                ] {
+                    print!(",{v:.9e}");
+                }
+                println!();
+            }
+        } else if i % 10 == 0 || a.mass_kg == toposophy::frontier::compact_peak().mass_kg || a.mass_kg == 1e36 {
             println!(
-                "    {:20} canon={:.4e}  derived={:.4e} [{}]  -> {:?}",
-                c.name, c.canon_value, c.derived_value, c.unit, c.provenance
+                "  {:10.3e}  {:10.3e} {:14?}  {:10.3e} {:14?}  {:10.3e} {:14?}  {:10.3e}",
+                a.mass_kg,
+                a.useful_ops_s,
+                a.architecture,
+                b.useful_ops_s,
+                b.architecture,
+                c.useful_ops_s, c.architecture, c.global_layer_ceiling_hz()
             );
         }
     }
+}
 
-    println!("\n=== 3. PHYSICALLY CONSISTENT S0-S6 + SANDBERG HIERARCHY ===");
-    for d in synthesize_consistent_hierarchy() {
-        d.check_all_bounds().expect("all bounds satisfied");
+fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--frontier-boundaries") {
+        for (label, (lo, hi)) in toposophy::frontier::reference_crossovers() {
+            println!("{label}   [{lo:.5e}, {hi:.5e}] kg");
+        }
+        let threshold = toposophy::eos::SubstrateEos::ColdCarbon
+            .integrate(toposophy::eos::FC8_LIMIT_PA)
+            .unwrap();
         println!(
-            "  {:44} irr={:.2e} op/s  rev={:.2e} op/s  stor={:.2e} bit  RTT={:.2e} s",
-            d.name,
-            d.max_irreversible_ops_s.val,
-            d.max_reversible_ops_s.val,
-            d.storage_bits.val,
-            d.no_shortcut_rtt_s.val
+            "FC8 central phase boundary   {:.6e} kg   {:.6e} m",
+            threshold.mass_kg, threshold.radius_m
         );
+        for d in toposophy::frontier::reference_stellar_designs() {
+            println!("{:?} {} at {:.9e} kg   R={:.6e} m   {:.6e} coherent op/s   Tc={:.6e} K   Tr={:.6e} K",
+                d.architecture, d.device, d.mass_kg, d.radius_m, d.useful_ops_s, d.local_core_k, d.local_radiator_k);
+        }
+        let mut quiet = toposophy::frontier::Scenario::default();
+        quiet.devices[2].spontaneous_hz /= 10.;
+        let peak = toposophy::frontier::compact_peak().mass_kg;
+        for mass in [peak, peak * (1. + 1e-5)] {
+            let d = quiet.optimize_objective(mass, toposophy::frontier::Objective::Coherent).unwrap();
+            println!("10 Hz compact residual flips, winning {:?} at {:.9e} kg   {:.6e} coherent op/s",
+                d.architecture, mass, d.useful_ops_s);
+        }
+        return;
     }
+    if std::env::args().nth(1).as_deref() == Some("--frontier") {
+        print_frontier(true);
+        return;
+    }
+    if std::env::args().nth(1).as_deref() == Some("--table-markdown") {
+        for row in numerical_tables() {
+            println!("{}", row.markdown());
+        }
+        println!(
+            "{}",
+            toposophy::table::frontier_comparison_markdown(
+                &toposophy::table::frontier_mass_anchors()
+            )
+        );
+        return;
+    }
+    println!("=== 1. ULTIMATE CHIP FORENSIC AUDIT ===");
+    let uc = audit_ultimate_chip();
+    println!("  Mass:                   {}", uc.mass_kg);
+    println!(
+        "  Smith Eq. (58) rate:    {} (canon: 5.09911e21 bit/s)",
+        uc.smith_eq58_bit_rate
+    );
+    println!(
+        "  Implied radiator temp:  {} (canon claims 300 K!)",
+        uc.implied_radiative_temp_k
+    );
+    println!("  300 K isothermal cap:   {}", uc.isothermal_300k_bit_rate);
+    println!(
+        "  Smith phonon I/O (2cm2):{} at T_ph = {}",
+        uc.phonon_io_2cm2_bit_rate, uc.implied_phonon_temp_k
+    );
+
+    println!("\n=== 2. S0 TO S3 CANON TABLE PROVENANCE ===");
+    for row in audit_s0_to_s3_table() {
+        println!("{}", row.markdown());
+    }
+
+    let isco = toposophy::table::isco_radiator();
+    isco.check_all_bounds().expect("ISCO equilibrium");
+    println!(
+        "\nStatic ISCO radiator   local {:.6e} K   distant {:.6e} erasures/s",
+        isco.radiator_temp_k.val, isco.max_irreversible_ops_s.val
+    );
+
+    print_frontier(false);
 
     println!("\n=== 4. CONSENSUS LATENCY & AGENT UNITY (tau_state = 0.1 s) ===");
     for (name, r_m, t_commit_s, xi) in evaluate_hierarchy_unity(0.1) {

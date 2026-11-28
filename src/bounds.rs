@@ -85,9 +85,7 @@ pub fn smith_phonon_bandwidth_and_temp(
     let _ = p.in_dim(Dim::POWER);
     let _ = sound_speed.in_dim(Dim::VELOCITY);
     let sigma_ph = sigma_sb() * Qty::scalar(0.5 * polarizations_q) * (C / sound_speed).powi(2);
-    let rate = Qty::scalar(4.0 / 3.0)
-        * (sigma_ph * area).pow_frac(1, 4)
-        * p.pow_frac(3, 4)
+    let rate = Qty::scalar(4.0 / 3.0) * (sigma_ph * area).pow_frac(1, 4) * p.pow_frac(3, 4)
         / (KB * ln2_per_bit());
     let t_ph = (p / (sigma_ph * area)).pow_frac(1, 4);
     let _ = rate.in_dim(Dim::BIT_RATE);
@@ -95,14 +93,24 @@ pub fn smith_phonon_bandwidth_and_temp(
     (rate, t_ph)
 }
 
-/// Margolus-Levitin (1998) / Lloyd (2000) orthogonal state-transition bound:
+/// Margolus–Levitin Eq. (2), asymptotic rate of distinct orthogonal states:
 /// $\dot{O}_{ML} \le \frac{2 E}{h}$ `[op s^-1]` (with `1 op` per orthogonal transition).
-pub fn margolus_levitin_op_rate(energy: Qty) -> Qty {
+pub fn margolus_levitin_chain_rate(energy: Qty) -> Qty {
     let _ = energy.in_dim(Dim::ENERGY);
     let one_op = Qty::new(1.0, Dim::OP);
     let rate = Qty::scalar(2.0) * energy * one_op / H;
     let _ = rate.in_dim(Dim::OP_RATE);
     rate
+}
+
+/// Margolus–Levitin single orthogonalization, used for Lloyd's two-state gates.
+pub fn margolus_levitin_two_state_rate(energy: Qty) -> Qty {
+    Qty::scalar(2.0) * margolus_levitin_chain_rate(energy)
+}
+
+/// Existing callers count long chains of distinct states.
+pub fn margolus_levitin_op_rate(energy: Qty) -> Qty {
+    margolus_levitin_chain_rate(energy)
 }
 
 /// Rest-mass Margolus-Levitin bound $\dot{O}_{ML}(M c^2) = \frac{2 M c^2}{h}$ `[op s^-1]`.
@@ -137,4 +145,71 @@ pub fn uniform_sphere_central_pressure(rho: Qty, r: Qty) -> Qty {
     let p = Qty::scalar(2.0 * PI / 3.0) * G * rho.powi(2) * r.powi(2);
     let _ = p.in_dim(Dim::PRESSURE);
     p
+}
+
+/// Static emitter in a Schwarzschild exterior. The flux is Lambertian into the outward hemisphere.
+#[derive(Clone, Copy, Debug)]
+pub struct SchwarzschildSurface {
+    pub lapse: f64,
+    pub escape: f64,
+}
+
+impl SchwarzschildSurface {
+    pub fn new(mass_kg: f64, radius_m: f64) -> Option<Self> {
+        let u = 2.0 * G.val * mass_kg / (C.val.powi(2) * radius_m);
+        if !(mass_kg >= 0.0 && radius_m.is_finite() && radius_m > 0.0 && (0.0..1.0).contains(&u)) {
+            return None;
+        }
+        Some(Self {
+            lapse: (1.0 - u).sqrt(),
+            escape: if u <= 2.0 / 3.0 {
+                1.0
+            } else {
+                6.75 * u * u * (1.0 - u)
+            },
+        })
+    }
+
+    /// Net heat through escape modes. Incoming background temperature is specified at infinity.
+    pub fn power_infinity(self, area_m2: f64, local_k: f64, background_k: f64) -> f64 {
+        let bath = background_k / self.lapse;
+        self.lapse.powi(2)
+            * self.escape
+            * sigma_sb().val
+            * area_m2
+            * (local_k - bath)
+            * (local_k + bath)
+            * (local_k * local_k + bath * bath)
+    }
+
+    pub fn local_temperature(self, area_m2: f64, power_infinity_w: f64, background_k: f64) -> f64 {
+        ((background_k / self.lapse).powi(4)
+            + power_infinity_w / (self.lapse.powi(2) * self.escape * sigma_sb().val * area_m2))
+            .sqrt()
+            .sqrt()
+    }
+
+    pub fn erasures_per_infinity_second(self, power_infinity_w: f64, local_k: f64) -> f64 {
+        power_infinity_w / (self.lapse * KB.val * local_k * std::f64::consts::LN_2)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn orthogonalization_and_escape_cone() {
+        let energy = Qty::new(C.val.powi(2), Dim::ENERGY);
+        let chain = margolus_levitin_chain_rate(energy).val;
+        assert!((chain / 2.712785e50 - 1.).abs() < 3e-6);
+        assert_eq!(margolus_levitin_two_state_rate(energy).val, 2. * chain);
+        let rs = schwarzschild_radius(M_SUN).val;
+        for (r, escape) in [(3., 1.), (1.5, 1.), (1.2, 0.78125)] {
+            let s = SchwarzschildSurface::new(M_SUN.val, r * rs).unwrap();
+            assert!((s.escape - escape).abs() < 1e-12);
+            let t = s.local_temperature(120., 1e5, 2.725);
+            assert!((s.power_infinity(120., t, 2.725) / 1e5 - 1.).abs() < 1e-12);
+        }
+        assert!(SchwarzschildSurface::new(M_SUN.val, 0.99 * rs).is_none());
+    }
 }
