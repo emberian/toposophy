@@ -7,3 +7,4 @@ license = "MIT OR Apache-2.0"
 
 [dependencies]
 cobyla = "1.0.4"
+petgraph = { version = "0.8", default-features = false, features = ["std"] }

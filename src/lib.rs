@@ -1,11 +1,12 @@
 pub mod bounds;
 pub mod consensus;
 pub mod conveyor;
+pub mod dag_pebble;
 pub mod diversification;
+pub mod eos;
+pub mod frontier;
 pub mod oracles;
 pub mod pebble;
 pub mod shortcuts;
 pub mod table;
 pub mod units;
-pub mod eos;
-pub mod frontier;
