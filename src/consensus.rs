@@ -316,28 +316,34 @@ pub fn evaluate_endogenous_hierarchy_unity(
     ignition_hops_k: f64,
 ) -> Vec<EndogenousUnityRow> {
     let mut designs = synthesize_consistent_hierarchy();
-    // Append S7 Galactic Halo Swarm (10^11 disassembled-star hypernodes across R = 50,000 ly)
+    // Append dispersed multi-star swarm archetypes (S6a 711-star 15-ly cluster & S7 10^11-star 50-kly halo)
     let s5 = designs
         .iter()
         .find(|d| d.name.starts_with("S5 "))
         .expect("S5 row present")
         .clone();
-    let n_gal = Qty::scalar(1.0e11);
-    let r_s7 = Qty::scalar(5.0e4) * LIGHT_YEAR;
-    designs.push(crate::table::MindDesignRow {
-        name: "S7 Galactic Halo Swarm (1e11 stars, 50 kly)",
-        mass_kg: n_gal * s5.mass_kg,
-        radius_m: r_s7,
-        radiator_area_m2: n_gal * s5.radiator_area_m2,
-        radiator_temp_k: s5.radiator_temp_k,
-        power_w: n_gal * s5.power_w,
-        max_irreversible_ops_s: n_gal * s5.max_irreversible_ops_s,
-        max_reversible_ops_s: n_gal * s5.max_reversible_ops_s,
-        storage_bits: n_gal * s5.storage_bits,
-        photon_egress_bits_s: n_gal * s5.photon_egress_bits_s,
-        backup_time_s: s5.backup_time_s,
-        no_shortcut_rtt_s: Qty::scalar(2.0) * r_s7 / C,
-    });
+    for (name, n_stars, r_ly) in [
+        ("S6a Dispersed 711-Star Cluster (15 ly)", 711.0, 15.0),
+        ("S7 Galactic Halo Swarm (1e11 stars, 50 kly)", 1.0e11, 5.0e4),
+    ] {
+        let n_sc = Qty::scalar(n_stars);
+        let r_sw = Qty::scalar(r_ly) * LIGHT_YEAR;
+        designs.push(crate::table::MindDesignRow {
+            name,
+            mass_kg: n_sc * s5.mass_kg,
+            radius_m: r_sw,
+            radiator_area_m2: n_sc * s5.radiator_area_m2,
+            radiator_temp_k: s5.radiator_temp_k,
+            background_infinity_k: s5.background_infinity_k,
+            power_w: n_sc * s5.power_w,
+            max_irreversible_ops_s: n_sc * s5.max_irreversible_ops_s,
+            max_reversible_ops_s: n_sc * s5.max_reversible_ops_s,
+            storage_bits: n_sc * s5.storage_bits,
+            photon_egress_bits_s: n_sc * s5.photon_egress_bits_s,
+            backup_time_s: s5.backup_time_s,
+            no_shortcut_rtt_s: Qty::scalar(2.0) * r_sw / C,
+        });
+    }
 
     let one_bit_per_op = Qty::new(1.0, Dim::BIT_PER_OP);
     let zero_m = Qty::new(0.0, Dim::METER);
@@ -497,10 +503,15 @@ mod tests {
             let xi_gw = row.xi_global_workspace.in_dim(Dim::UNITLESS);
             assert!((xi_gw - 0.5_f64.cbrt() / 8.0).abs() < 1e-12);
         }
-        let s3 = rows.iter().find(|r| r.name.starts_with("S3 ")).unwrap();
+        assert!(xi_closed < 1.0e-6);
+        let s5 = rows.iter().find(|r| r.name.starts_with("S5 ")).unwrap();
         let s6a = rows.iter().find(|r| r.name.starts_with("S6a ")).unwrap();
         let s7 = rows.iter().find(|r| r.name.starts_with("S7 ")).unwrap();
-        assert!(s3.xi_endo_irreversible.val < 1.0e-6);
+        assert!(
+            (s6a.tau_endo_irreversible_s.val - s5.tau_endo_irreversible_s.val).abs()
+                / s5.tau_endo_irreversible_s.val
+                < 1e-12
+        );
         assert!(s6a.xi_endo_irreversible.val > 1.0e3);
         assert!(s7.xi_endo_irreversible.val > 1.0e6);
     }

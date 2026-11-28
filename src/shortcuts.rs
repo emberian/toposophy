@@ -19,6 +19,10 @@ pub struct DrashnerArchitectureAudit {
     pub moon_300km_modules_in_cube: f64,
     pub moon_rubik_wormholes_cube: usize,
     pub moon_gross_60_clusters_km3: f64,
+    /// Disjoint axis-aligned $900\;\text{km}$ Rubik-cluster cubes packed inside $R = 1{,}738\;\text{km}$
+    /// via shifted two-layer cross `(x,y) in {(0,0),(+-1,0),(0,+-1)}`, `z in {-0.6, 0.4}` (`10` cubes,
+    /// max corner radius `1,733.53 km < 1,738 km`, vs. `8` on centered octants and `<= 30` by volume).
+    pub moon_packed_900km_cubes_witness: usize,
     /// Exact mean distance from a random processor in the 26-module Rubik shell to its central mouth,
     /// in multiples of module side `s`: $\frac{3^4 - 1}{3^3 - 1}\mu_{\text{cube}} = 1.47783378$.
     pub rubik_mean_access_in_s: f64,
@@ -32,12 +36,29 @@ pub struct DrashnerArchitectureAudit {
 
 pub fn audit_drashner_architecture() -> DrashnerArchitectureAudit {
     let d_moon_km = 3476.0_f64;
+    let r_moon_km = 0.5 * d_moon_km;
     let moon_cube_volume_km3 = d_moon_km.powi(3);
     let moon_sphere_volume_km3 = (PI / 6.0) * d_moon_km.powi(3);
     let s_moon = 300.0_f64;
     let moon_300km_modules_in_cube = 42.0e9 / s_moon.powi(3);
     let moon_rubik_wormholes_cube = (1556.0_f64 / 26.0).ceil() as usize; // 60
     let moon_gross_60_clusters_km3 = 60.0 * 27.0 * s_moon.powi(3); // 4.374e10 > 4.20e10!
+
+    let cluster_side_km = 3.0 * s_moon; // 900 km
+    let xy_cross = [(0.0_f64, 0.0_f64), (1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)];
+    let z_layers = [-0.6_f64, 0.4_f64];
+    let mut moon_packed_900km_cubes_witness = 0usize;
+    for &(cx, cy) in &xy_cross {
+        for &cz in &z_layers {
+            let max_x = (cx.abs() + 0.5) * cluster_side_km;
+            let max_y = (cy.abs() + 0.5) * cluster_side_km;
+            let max_z = (cz.abs() + 0.5) * cluster_side_km;
+            let corner_r = (max_x * max_x + max_y * max_y + max_z * max_z).sqrt();
+            if corner_r <= r_moon_km {
+                moon_packed_900km_cubes_witness += 1;
+            }
+        }
+    }
 
     let mu_cube = 3.0_f64.sqrt() / 8.0 + (2.0 + 3.0_f64.sqrt()).ln() / 4.0 - PI / 48.0;
     let rubik_mean_access_in_s = mu_cube * (81.0 - 1.0) / (27.0 - 1.0);
@@ -56,6 +77,7 @@ pub fn audit_drashner_architecture() -> DrashnerArchitectureAudit {
         moon_300km_modules_in_cube,
         moon_rubik_wormholes_cube,
         moon_gross_60_clusters_km3,
+        moon_packed_900km_cubes_witness,
         rubik_mean_access_in_s,
         rubik_intercluster_mean_km,
         rubik_intercluster_max_km,
@@ -337,23 +359,25 @@ pub fn compare_ball_shortcut_topologies(
     ));
 
     let exp_hop = 2.0 * standoff_a_m * 4.0_f64.cbrt();
+    let empty_dem = vec![vec![0.0; num_hubs]; num_hubs];
+    let exp_edges = build_topology_edges(
+        ShortcutTopologyKind::BoundedDegreeExpander,
+        &hubs,
+        &empty_dem,
+    );
     let mut exp_adj = vec![vec![f64::INFINITY; num_hubs]; num_hubs];
-    let mut exp_pairs = 0usize;
+    let mut exp_deg = vec![0usize; num_hubs];
     for i in 0..num_hubs {
         exp_adj[i][i] = 0.0;
-        let next = (i + 1) % num_hubs;
-        if exp_adj[i][next].is_infinite() {
-            exp_adj[i][next] = exp_hop;
-            exp_adj[next][i] = exp_hop;
-            exp_pairs += 1;
-        }
-        let chord = (i * 5 + num_hubs / 3 + 1) % num_hubs;
-        if chord != i && exp_adj[i][chord].is_infinite() {
-            exp_adj[i][chord] = exp_hop;
-            exp_adj[chord][i] = exp_hop;
-            exp_pairs += 1;
-        }
     }
+    for &(u, v) in &exp_edges {
+        exp_adj[u][v] = exp_hop;
+        exp_adj[v][u] = exp_hop;
+        exp_deg[u] += 1;
+        exp_deg[v] += 1;
+    }
+    let exp_pairs = exp_edges.len();
+    let exp_max_deg = exp_deg.into_iter().max().unwrap_or(0);
     floyd_warshall(&mut exp_adj, &hubs);
     let mean_hops = ((num_hubs as f64).ln() / 3.0_f64.ln()).max(1.0);
     let exp_peak_edge = (mean_hops / (exp_pairs as f64)).min(1.0);
@@ -362,7 +386,7 @@ pub fn compare_ball_shortcut_topologies(
         exp_pairs,
         Some(&exp_adj),
         exp_peak_edge,
-        4,
+        exp_max_deg,
     ));
 
     results
@@ -1214,9 +1238,15 @@ pub enum ChronologyCheck {
     RomanCtcDetected,
 }
 
-/// Stationary graph potential reweighting (Johnson 1977 / Farkas' lemma): when every simple
-/// directed cycle satisfies $\sum_{e \in C} \Delta t_e \ge \delta_{\text{chron}} > 0$, vertex clock
-/// offsets $\phi$ yield strictly forward retimed delays $\widetilde{w}_e \ge \delta_{\text{chron}} / N > 0$.
+/// Stationary graph potential reweighting (Johnson 1977 / Farkas' lemma): verifies that every
+/// simple directed cycle satisfies $\sum_{e \in C} \Delta t_e \ge \delta_{\text{chron}} > 0$
+/// and computes vertex clock offsets $\phi$ (`t'(v) = t - phi[v]`) giving strictly forward retimed
+/// delays $\widetilde{w}_e = \Delta t_e + \phi(u) - \phi(v) \ge \delta_{\text{chron}} / N > 0$.
+///
+/// Uses scale-relative tolerances so arbitrarily small chronology margins (down to Planck-scale
+/// delays $\ll 10^{-15}\;\text{s}$) are never suppressed by floating-point clamps, and rejects
+/// short simple cycles (such as self-loops with $0 < \Delta t_e < \delta_{\text{chron}}$) that
+/// would pass a mean-cycle-only $\delta_{\text{chron}} / N$ check.
 ///
 /// For moving subluminal mouth worldlines without staticity and McShane–Whitney $\kappa^*$-Lipschitz
 /// foliation certificates, see sister repository `nexus` (`CHRONOLOGY.md`, `proofs/Chronology.lean`).
@@ -1227,36 +1257,102 @@ pub fn verify_chronology_foliation(
     external_window_t_s: f64,
 ) -> ChronologyCheck {
     assert!(num_nodes >= 1 && delta_chron_margin_s > 0.0 && external_window_t_s >= 0.0);
+    for e in edges {
+        assert!(e.from < num_nodes && e.to < num_nodes);
+        if !e.delta_t_s.is_finite() {
+            return ChronologyCheck::RomanCtcDetected;
+        }
+    }
     let step_eps = delta_chron_margin_s / (num_nodes as f64);
+    let rel_tol = 1.0e-12 * step_eps;
 
     let mut phi = vec![0.0_f64; num_nodes];
+    let mut converged = false;
     for _ in 0..num_nodes {
         let mut updated = false;
         for e in edges {
             let w = e.delta_t_s - step_eps;
-            if phi[e.from] + w < phi[e.to] - 1e-15 {
+            if phi[e.from] + w < phi[e.to] - rel_tol {
                 phi[e.to] = phi[e.from] + w;
                 updated = true;
             }
         }
         if !updated {
-            let mut min_step = f64::INFINITY;
-            for e in edges {
-                let rw = e.delta_t_s + phi[e.from] - phi[e.to];
-                min_step = min_step.min(rw);
-            }
-            if min_step <= 0.0 {
-                return ChronologyCheck::RomanCtcDetected;
-            }
-            let max_depth = (external_window_t_s / min_step).floor() as usize;
-            return ChronologyCheck::ChronologyProtected {
-                potentials_s: phi,
-                min_foliated_step_s: min_step,
-                max_causal_depth_for_window: max_depth,
-            };
+            converged = true;
+            break;
         }
     }
-    ChronologyCheck::RomanCtcDetected
+    if !converged {
+        return ChronologyCheck::RomanCtcDetected;
+    }
+
+    let mut min_step = f64::INFINITY;
+    for e in edges {
+        let rw = e.delta_t_s + phi[e.from] - phi[e.to];
+        min_step = min_step.min(rw);
+    }
+    if edges.is_empty() {
+        return ChronologyCheck::ChronologyProtected {
+            potentials_s: phi,
+            min_foliated_step_s: step_eps,
+            max_causal_depth_for_window: 0,
+        };
+    }
+    if min_step <= 0.0 || min_step + rel_tol < step_eps {
+        return ChronologyCheck::RomanCtcDetected;
+    }
+
+    // Verify the exact simple-cycle sum condition: every simple directed cycle C must have
+    // total coordinate delay sum_{e in C} delta_t_e >= delta_chron_margin_s - N * rel_tol.
+    // On positive retimed weights rw_e > 0, branch-and-bound from each start vertex s prunes any
+    // partial path whose retimed sum already meets delta_chron_margin_s (since sum_C rw_e == sum_C delta_t_e!).
+    let target_slack = delta_chron_margin_s - (num_nodes as f64) * rel_tol;
+    let mut adj: Vec<Vec<(usize, f64)>> = vec![Vec::new(); num_nodes];
+    for e in edges {
+        let rw = e.delta_t_s + phi[e.from] - phi[e.to];
+        adj[e.from].push((e.to, rw));
+    }
+    fn has_short_simple_cycle(
+        start: usize,
+        u: usize,
+        acc_rw: f64,
+        limit: f64,
+        adj: &[Vec<(usize, f64)>],
+        visited: &mut [bool],
+    ) -> bool {
+        for &(v, rw) in &adj[u] {
+            let next_sum = acc_rw + rw;
+            if next_sum >= limit {
+                continue;
+            }
+            if v == start {
+                return true;
+            }
+            if v > start && !visited[v] {
+                visited[v] = true;
+                if has_short_simple_cycle(start, v, next_sum, limit, adj, visited) {
+                    return true;
+                }
+                visited[v] = false;
+            }
+        }
+        false
+    }
+    let mut visited = vec![false; num_nodes];
+    for s in 0..num_nodes {
+        visited[s] = true;
+        if has_short_simple_cycle(s, s, 0.0, target_slack, &adj, &mut visited) {
+            return ChronologyCheck::RomanCtcDetected;
+        }
+        visited[s] = false;
+    }
+
+    let max_depth = (external_window_t_s / min_step).floor() as usize;
+    ChronologyCheck::ChronologyProtected {
+        potentials_s: phi,
+        min_foliated_step_s: min_step,
+        max_causal_depth_for_window: max_depth,
+    }
 }
 
 /// Which physical barrier sets the minimum survivable chronology slack $\delta_{\text{chron}}^*$
@@ -1473,6 +1569,7 @@ mod tests {
         let audit = audit_drashner_architecture();
         assert_eq!(audit.moon_rubik_wormholes_cube, 60);
         assert!(audit.moon_gross_60_clusters_km3 > audit.moon_cube_volume_km3);
+        assert_eq!(audit.moon_packed_900km_cubes_witness, 10);
         assert!((audit.rubik_mean_access_in_s - 1.4778338).abs() < 1e-5);
         assert_eq!(audit.jupiter_hypercubing_claimed_pairs, 1_335);
         assert_eq!(audit.jupiter_hypercubing_per_module_true_pairs, 34_927);
@@ -1525,6 +1622,32 @@ mod tests {
             verify_chronology_foliation(4, &roman, 1e-6, 1.0),
             ChronologyCheck::RomanCtcDetected
         ));
+
+        // Regression tests from blinded audit:
+        // 1. N = 25 hubs must have actual BoundedDegreeExpander max_hub_degree <= 4
+        let perfs25 = compare_ball_shortcut_topologies(1.738e6, 25, 0.0, 10.0, 4);
+        assert!(perfs25[3].max_hub_degree <= 4);
+
+        // 2. Self-loop of +0.75 s on N = 2 with required simple-cycle slack delta = 1.0 s must fail
+        let short_loop = [CausalEdge { from: 0, to: 0, delta_t_s: 0.75 }];
+        assert!(matches!(
+            verify_chronology_foliation(2, &short_loop, 1.0, 10.0),
+            ChronologyCheck::RomanCtcDetected
+        ));
+
+        // 3. Sub-femtosecond / Planck-regime cycle (-1e-20 s + 3e-20 s = +2e-20 s >= 1e-20 s) must pass
+        let tiny_sub_ctc = [
+            CausalEdge { from: 0, to: 1, delta_t_s: -1.0e-20 },
+            CausalEdge { from: 1, to: 0, delta_t_s: 3.0e-20 },
+        ];
+        match verify_chronology_foliation(2, &tiny_sub_ctc, 1.0e-20, 1.0e-18) {
+            ChronologyCheck::ChronologyProtected { min_foliated_step_s, .. } => {
+                assert!(min_foliated_step_s >= 0.5e-20 * (1.0 - 1e-9));
+            }
+            ChronologyCheck::RomanCtcDetected => {
+                panic!("sub-1e-15 s chronology-protected network falsely rejected")
+            }
+        }
     }
 
     #[test]
