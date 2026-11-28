@@ -1,4 +1,5 @@
 pub mod bounds;
+pub mod connectome;
 pub mod consensus;
 pub mod conveyor;
 pub mod diversification;

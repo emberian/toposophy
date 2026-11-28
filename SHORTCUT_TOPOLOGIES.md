@@ -1,94 +1,115 @@
-# Shortcut Topologies on a 3-Ball and Chronology-Protected Wormhole Complexity (Find 4 & Find 5)
+# Shortcut Topologies on a 3-Ball, Capacitated Wormhole Routing, and Chronology-Horizon Physics (Find 4 & Find 5)
 
-This document solves **Find 4** (*Archailect Architecture*: optimal wormhole shortcut placement on a 3D brain volume under physical throat and standoff constraints) and **Find 5** (*W-Brains*: the exact computational complexity and parallel depth speedup of chronology-protected sub-CTC wormhole networks). All derivations are implemented and tested in `src/shortcuts.rs`.
+This document solves **Find 4** (*Archailect Architecture*: optimal wormhole shortcut placement, throat sizing, and multi-commodity congestion routing on a 3D brain volume) and **Find 5** (*W-Brains*: the computational complexity and physical makespan-compression limit of chronology-protected sub-CTC wormhole networks, including Visser vacuum-polarization back-reaction and Roman-ring defocusing). All derivations are implemented with exact dimensional checks and interior-point conic solvers (`clarabel`) in [`src/shortcuts.rs`](src/shortcuts.rs) and [`src/connectome.rs`](src/connectome.rs).
 
 ---
 
 ## 1. Forensic Audit of Drashner's *Archailect Architecture* (Find 4)
 
-Source: *Archailect Architecture* (`eg-article/48eb4e4ee73d4`, Todd Drashner, 2003-07-19) and *Wormhole Engineering in Orion's Arm* (Adam Getchell, 2006).
-
-Recomputing every step of Drashner's Moon-brain, Jupiter-brain, and Dyson-swarm calculations exposes four geometric and graph-theoretic bugs:
+Source: *Archailect Architecture* (`eg-article/48eb4e4ee73d4`, Todd Drashner, 2003-07-19) and *Wormhole Engineering in Orion's Arm* (Adam Getchell, 2006). Recomputing Drashner's Moon-brain, Jupiter-brain, and Dyson-swarm numbers (`src/shortcuts.rs::audit_drashner_architecture`) exposes four geometric and graph-theoretic bugs:
 
 1. **Cube-for-Sphere Volume Substitution ($6/\pi = 1.910\times$ Overcount)**:
-   - *Moon ($d = 3{,}476\;\text{km}$)*: Drashner quotes $42{,}000{,}000{,}000\;\text{km}^3$, which is the **enclosing cube** $3476^3 = 4.1999 \times 10^{10}\;\text{km}^3$. The actual Moon sphere has volume $\frac{\pi}{6} d^3 = 2.1991 \times 10^{10}\;\text{km}^3$ ($814.5$ module-volumes of $(300\;\text{km})^3$, not $1{,}556$).
-   - *Jupiter ($d = 143{,}000\;\text{km}$)*: Drashner quotes $2{,}924{,}207{,}000{,}000{,}000\;\text{km}^3$, which is literally $143{,}000^3$ (cube!), versus sphere volume $1.5311 \times 10^{15}\;\text{km}^3$.
+   - *Moon ($d = 3{,}476\;\text{km}$)*: Drashner quotes $4.20 \times 10^{10}\;\text{km}^3$, which is the enclosing cube $3476^3 = 4.1999 \times 10^{10}\;\text{km}^3$; actual sphere volume is $\frac{\pi}{6} d^3 = 2.1991 \times 10^{10}\;\text{km}^3$ ($814.5$ modules of $(300\;\text{km})^3$, not $1{,}556$).
+   - *Jupiter ($d = 143{,}000\;\text{km}$)*: Drashner quotes $143{,}000^3 = 2.924207 \times 10^{15}\;\text{km}^3$ (cube) vs. sphere volume $1.5311 \times 10^{15}\;\text{km}^3$.
 2. **Rubik-Cluster Cavity Volume & True Slowdown ($5.91\times$ Mean / $10.39\times$ Max vs. "$2\text{–}3\times$")**:
-   - Grouping $26$ cubical modules of side $s = 300\;\text{km}$ around an empty $1 \times 1 \times 1$ central wormhole cavity occupies gross volume $27 s^3$ for $26 s^3$ of compute ($60 \times 27 \times 300^3 = 4.374 \times 10^{10}\;\text{km}^3 > 4.20 \times 10^{10}\;\text{km}^3$; inside a true $R = 1{,}738\;\text{km}$ sphere, at most **8 intact $900\;\text{km}$ clusters** fit on an axis-aligned grid).
-   - Using the exact mean norm of a unit cube $\mu_{\text{cube}} = \frac{\sqrt{3}}{8} + \frac{\ln(2+\sqrt{3})}{4} - \frac{\pi}{48} = 0.48029598$, the exact mean distance from a uniformly random processor in the 26-module Rubik shell to its central wormhole mouth is:
-     $$\bar{d}_{\text{Rubik}}(s) = \frac{3^4 - 1}{3^3 - 1}\,\mu_{\text{cube}}\, s = \frac{80}{26}\mu_{\text{cube}}\,s = 1.4778338\,s$$
-     ($1.0847\,s$ for the 6 face modules, $1.4730\,s$ for the 12 edge modules, $1.7799\,s$ for the 8 corner modules; worst-case corner vertex $\frac{3\sqrt{3}}{2}s = 2.5981\,s$).
-   - Across two distinct clusters routed through a central switch, the unloaded optical path has **mean $2.9557\,s = 886.7\;\text{km}$ ($2.96\;\text{ms}$)** and **maximum $3\sqrt{3}\,s = 1{,}558.8\;\text{km}$ ($5.20\;\text{ms}$)** — a **$5.91\times$ mean** and **$10.39\times$ worst-case** slowdown relative to Drashner's $150\;\text{km}$ baseline, before switch delay or throat serialization!
+   - Grouping $26$ cubical modules of side $s = 300\;\text{km}$ around an empty $1 \times 1 \times 1$ central wormhole cavity occupies gross volume $27 s^3$ ($60 \times 27 \times 300^3 = 4.374 \times 10^{10}\;\text{km}^3 > 4.20 \times 10^{10}\;\text{km}^3$).
+   - With exact unit-cube mean norm $\mu_{\text{cube}} = \frac{\sqrt{3}}{8} + \frac{\ln(2+\sqrt{3})}{4} - \frac{\pi}{48} = 0.48029598$, a random processor in the 26-module Rubik shell sits at mean distance $\frac{3^4 - 1}{3^3 - 1}\mu_{\text{cube}} s = 1.4778338\,s$ from its central mouth. Inter-cluster unloaded optical paths average **$2.9557\,s = 886.7\;\text{km}$ ($5.91\times$ baseline)** with worst case **$3\sqrt{3}\,s = 1{,}558.8\;\text{km}$ ($10.39\times$ baseline)** before switch queueing.
 3. **Jupiter "Hypercubing" $26\times$ Multiplication Slip (`1,335` vs. `34,927` Wormholes)**:
-   - For $s = 7{,}500\;\text{km}$ ($6{,}932$ modules in $267$ Rubik clusters), Drashner writes: *"Using 5 'internal' wormholes inside a 7500km module, we can speed up its operations to only 10x slower... we end up with a total of 1335 wormholes."*
-   - He multiplied $5 \times \mathbf{267\;\text{clusters}} = 1{,}335$ instead of $5 \times \mathbf{6{,}932\;\text{modules}} + 267 = \mathbf{34{,}927\;\text{wormholes}}$! Moreover, inside a $7{,}500\;\text{km}$ cube, even all 10 mouths of 5 wormhole pairs cover at most $10 \cdot \frac{4\pi}{3}(1500/7500)^3 = 33.5\%$ of the module's volume within $1{,}500\;\text{km}$.
+   - For $s = 7{,}500\;\text{km}$ ($6{,}932$ modules in $267$ Rubik clusters), placing $5$ internal wormholes per module requires $5 \times 6{,}932 + 267 = \mathbf{34{,}927\;\text{wormhole pairs}}$, whereas Drashner multiplied $5 \times 267 = 1{,}335$.
 4. **Dyson Rosette Perfect-Matching Disconnection Bug (`3,648` vs. `4,611` Wormholes)**:
-   - On each 48-node Klemperer ring, Drashner allocates 24 antipodal wormholes and 24 wormholes *"around the track"* (*"they have 2 mouths remember, so you only need half as many wormholes as brains"*).
-   - **Graph error**: A cycle on 48 vertices has **48 edges** (requiring 48 wormhole pairs, degree 2 at every node, hence 96 mouths), whereas 24 edges with disjoint mouths form a **1-regular perfect matching**! Paired with 24 antipodal edges and aligned radial links across 10 rings, each 480-node orbital plane fractures into **12 disconnected components**, and the 4 orbital planes ($4 \times 912 = 3{,}648$ pairs) have zero inter-plane links. Full wormhole connectivity requires $4 \times (240 + 480 + 432) + 3 = \mathbf{4{,}611\;\text{wormhole pairs}}$.
+   - Allocating $24$ disjoint-mouth wormholes *"around the track"* of a $48$-brain Klemperer ring forms a **1-regular perfect matching**, fracturing each 480-node orbital plane into $12$ disconnected components with zero inter-plane links ($3{,}648$ pairs vs. **$4{,}611$ pairs** required for connectivity).
 
 ---
 
-## 2. Optimal Shortcut Facility Location on a 3-Ball $B_R$
+## 2. Shortcut Scaling Laws and Capacitated Multi-Commodity Wormhole Optimization (`clarabel` SOCP)
 
-### A. Ideal Zero-Standoff Scaling Law ($a = 0$)
-Place $W$ zero-latency wormhole pairs ($2W$ mouths $p_1, \dots, p_{2W} \in B_R$). Let $H^P_{ij}$ be the shortest-path metric on the $2W$ mouths where paired mouths have edge weight $0$ and distinct mouths $(p_i, p_j)$ have Euclidean weight $\|p_i - p_j\|$. Then point-to-point distance in $B_R$ is:
-$$d_P(x, y) = \min\!\left(\|x - y\|,\; \min_{1 \le i, j \le 2W} \bigl(\|x - p_i\| + H^P_{ij} + \|p_j - y\|\bigr)\right) \quad [\text{m}].$$
+### A. Geometric Standoff & Locality Scaling Laws on $B_R$
+For $W$ wormhole pairs ($2W$ mouths in $B_R$) with Hayward asymptotic-flatness keep-out radius $a = 10^4 r_0\;[\text{m}]$ around every mouth (Getchell 2006, pp. 11–14):
+- **Exotic support mass per wormhole**: $M_e(r_{0,e}) = \frac{c^2 \sqrt{a_e r_{0,e}}}{2 G} = \frac{50 c^2}{G} r_{0,e}\;[\text{kg}]$ ($6.733 \times 10^{19}\;\text{kg}$ at $r_0 = 1\;\text{nm}$).
+- **Smith photon throat capacity**: Across throat area $A_e = 4\pi r_{0,e}^2$ driven at carrier power $P_e\;[\text{W}]$,
+  $$C_e(r_{0,e}, P_e) = \frac{4 \sigma_{\text{SB}}^{1/4}}{3 k_B \ln 2} (4\pi r_{0,e}^2)^{1/4} P_e^{3/4} \propto r_{0,e}^{1/2} P_e^{3/4} \quad [\text{bit}\,\text{s}^{-1}]$$
+  ($4.048 \times 10^{21}\;\text{bit/s}$ at $r_0 = 1\;\text{nm}$, $P = 1\;\text{MW}$).
+- **Unloaded geometric diameter & mean distance**: Volume covering of $B_R$ combined with per-hop relay standoff $\ge 2a$ yields worst-case diameter $H_W(a) = \Theta\!\left(\max\!\left\{\frac{R}{(W+1)^{1/3}},\, a\ln(1 + R/a)\right\}\right)\;[\text{m}]$.
 
-**Theorem 1 (Cube-Root First-Mouth Law)**:
-For any placement $P$ of $W$ wormhole pairs in $B_R$:
-1. *Volume-covering lower bound*: From any source $x \in B_R$, points reachable within metric distance $t$ lie inside $B(x, t) \cup \bigcup_{j=1}^{2W} B(p_j, t)$, whose volume is at most $(2W + 1)\frac{4}{3}\pi t^3$. Hence worst-case diameter $H_W = \min_P \sup_{x,y} d_P(x,y)$ and uniform-traffic mean distance $M_W(1) = \min_P \mathbb{E}[d_P(X,Y)]$ satisfy:
-   $$H_W \ge \frac{R}{(2W + 1)^{1/3}} \quad [\text{m}], \qquad M_W(1) \ge \frac{3}{4}\,\frac{R}{(2W + 1)^{1/3}} \quad [\text{m}].$$
-2. *Constructive upper bound*: Partitioning $[-R, R]^3$ into $k^3$ sub-cubes ($k = \lfloor (W + 1)^{1/3}\rfloor$, projecting centers onto $B_R$) and linking them by a spanning star or tree uses $\le k^3 - 1 \le W$ pairs and achieves $H_W \le \min(2R, 2\sqrt{3} R / k)$. Thus **achieving fixed latency $T$ as $R$ grows requires $W = \Theta\!\left((R / (v_s T))^3\right)$ wormhole pairs**.
+### B. Why Unloaded Shortest Paths Fail — and the Exact Multi-Commodity SOCP Formulation
+Evaluating unloaded shortest paths on $B_R$ creates an artificial tie between stars, trees, and expanders because access legs $d(x, h(x)) \sim R / N_h^{1/3}$ dominate when queueing is ignored. Under real cognitive traffic $D_{uv}\;[\text{bit}\,\text{s}^{-1}]$, finite exotic-mass budget $\sum_{e=1}^W M_e \le M_{\text{worm}}$, total throat power $\sum_{e=1}^W P_e \le P_{\text{worm}}$, and local switch-cavity thermal dissipation bound $\sum_{e \ni h} \frac{1}{2} P_e \le \eta_{\text{hub}} \frac{P_{\text{worm}}}{N_h}$ (preventing an entire planet's megawatts from concentrating into one $10\;\text{m}$ hub cavity), every throat $e$ of capacity $C_e$ carrying bidirectional flow $f_e = f_{u \to v} + f_{v \to u} < C_e$ incurs **packet serialization + $M/M/1$ queueing delay** $\frac{b}{C_e - f_e}\;[\text{s}]$ per packet of mean size $b\;[\text{bit}]$.
 
-### B. Locality-Biased Connectome / Activation Traffic ($K(r) = r^{-\beta} \mathbf{1}_{r \ge a_0}$)
-Biological connectomes and Rent's-rule VLSI/neural fabrics exhibit power-law distance bias $p(\|x-y\| = r) \propto r^{2-\beta} g(r)\,dr$ on $B_R$ (with microscopic processor pitch $0 < a_0 \ll s \equiv R / (W + 1)^{1/3} \ll R$). Splitting the radial expectation at the hub spacing $s$ yields five exact asymptotic regimes for optimal mean communication distance $M_W(\beta)$:
+In [`src/shortcuts.rs::solve_capacitated_wormhole_network`](src/shortcuts.rs), we solve this in two exact Nesterov–Todd **Second-Order Cone Programs (SOCPs)** via `clarabel`:
+1. **Joint Multi-Commodity Critical-Load & Throat-Power Allocation SOCP**:
+   Aggregating commodities by source $k \in \{0, \dots, N_h - 1\}$ ($N_h\times$ smaller than pair-disaggregated flow with identical edge totals $f_e$), we represent Smith's $P_e^{3/4}$ capacity law **without approximation** using two nested 3D second-order cones per wormhole ($w_e^2 \le \hat{P}_e \cdot 1$ and $\hat{z}_e^2 \le \hat{P}_e \cdot w_e \implies \hat{z}_e \le \hat{P}_e^{3/4}$):
+   $$\begin{pmatrix} \hat{P}_e + 1 \\ \hat{P}_e - 1 \\ 2 w_e \end{pmatrix} \in \mathcal{Q}^3, \qquad \begin{pmatrix} \hat{P}_e + w_e \\ \hat{P}_e - w_e \\ 2 \hat{z}_e \end{pmatrix} \in \mathcal{Q}^3, \qquad C_e = \kappa_e \hat{z}_e,$$
+   maximizing sustainable throughput multiplier $\lambda$ ($D_{\text{crit}} = \lambda_{\max} D_{\text{tot}}$).
+2. **Exact Multi-Commodity Propagation + $M/M/1$ Queueing Latency SOCP**:
+   By Little's Law, expected traffic-weighted serialization + queueing delay across throat $e$ is $\frac{b}{D_{\text{tot}}}\frac{f_e}{C_e - f_e} = \frac{b}{D_{\text{tot}}}\left(\frac{C_e}{C_e - f_e} - 1\right)$. Introducing slack $s_e = C_e - f_e \ge 0$ and epigraph variable $u_e \ge \frac{C_e}{s_e}$ yields an **exact 3D Second-Order Cone constraint**:
+   $$u_e s_e \ge C_e \iff \left\| \begin{pmatrix} u_e - s_e \\ 2\sqrt{C_e} \end{pmatrix} \right\|_2 \le u_e + s_e \iff \begin{pmatrix} u_e + s_e \\ u_e - s_e \\ 2\sqrt{C_e} \end{pmatrix} \in \mathcal{Q}^3,$$
+   minimizing exact mean end-to-end latency $\bar{T} = \bar{\tau}_{\text{access}} + \frac{1}{D_{\text{tot}}}\sum_a \frac{\ell_a}{c} f_a + \frac{b}{D_{\text{tot}}}\sum_{e=1}^W (u_e - 1)\;[\text{s}]$ to $10^{-10}$ relative duality gap!
 
-| Locality Exponent $\beta$ | Physical Meaning | Optimal Mean Path $M_W(\beta)\;[\text{m}]$ | Benefit of $W$ Wormholes |
-| :--- | :--- | :--- | :--- |
-| $0 \le \beta < 3$ | Long-range / global-workspace heavy ($3\text{D}$ volume dominated) | $\Theta_\beta\!\left(\dfrac{R}{(W+1)^{1/3}}\right)$ | Full $W^{-1/3}$ speedup on average traffic |
-| $\beta = 3$ | Scale-invariant critical wiring ($\int r^{-1} dr$ per shell) | $\Theta\!\left(s\,\dfrac{1 + \ln(R/s)}{\ln(R/a_0)}\right)$ | $W^{-1/3}\ln W$ speedup |
-| $3 < \beta < 4$ | Moderately local connectome (rare long axons dominate delay) | $\Theta_\beta\!\left(a_0^{\beta - 3}\, s^{4 - \beta}\right)$ | Sub-cube-root $W^{-(4-\beta)/3}$ speedup |
-| $\beta = 4$ | Marginal local lattice | $\Theta\!\left(a_0\bigl[1 + \ln(s/a_0)\bigr]\right)$ | Logarithmic tail compression only |
-| $\beta > 4$ | Nearest-neighbor cellular automaton | $\Theta_\beta(a_0)$ | Mean latency already $O(a_0)$; shortcuts only rescue **worst-case global consensus** ($H_W \propto W^{-1/3}$)! |
+### C. Rising-Load Phase Transitions on the Empirical `MaleCNS` 19-Compartment Traffic Matrix
+Scaling the measured $19 \times 19$ `MaleCNS v1.0` inter-compartment synapse matrix (`43.46M` inter-compartment synapses; `64.96%` of all `124.03M` synapses stay intra-compartment!) up to an `S3` Moon-brain ($R = 2{,}000\;\text{km}$, $M_{\text{worm}} = 2 \times 10^{21}\;\text{kg}$, $P_{\text{worm}} = 20\;\text{MW}$, $\eta_{\text{hub}} = 2.0$, $b = 10^{19}\;\text{bit}$, $\bar{d}_{\text{access}} = 125\;\text{km}$, pure wormhole bus) breaks the unloaded tie completely (`compare_capacitated_connectome_topologies`):
 
-### C. Physical Hayward Wormhole Standoff, Mass, Throat Capacity, and Graph Choice
-In Getchell (2006, pp. 11–12), a communicable Hayward wormhole of throat radius $r_0\;[\text{m}]$ imposes:
-1. **Asymptotic flatness keep-out ball**: radius $a \approx 10^4 r_0\;[\text{m}]$ around every mouth (packing bound $2 W a^3 \le R^3$).
-2. **Mass budget**: $M_{\text{wh}}(r_0) \approx \frac{c^2 \sqrt{a r_0}}{2 G} = 50\,\frac{c^2 r_0}{G}\;[\text{kg}]$ ($6.73 \times 10^{19}\;\text{kg}$ at $r_0 = 1\;\text{nm}$; $60$ pairs already cost $4.04 \times 10^{21}\;\text{kg} = 58\%$ of the S3 Moon-brain's entire mass!).
-3. **Throat photon bandwidth**: $C_H(r_0, P) = \frac{4 \sigma_{\text{SB}}^{1/4}}{3 k_B \ln 2} (4\pi r_0^2)^{1/4} P^{3/4}\;[\text{bit}\,\text{s}^{-1}]$ ($4.048 \times 10^{21}\;\text{bit/s}$ at $r_0 = 1\;\text{nm}, P = 1\;\text{MW}$).
+| Topology on `MaleCNS` 19-Hub Moon-Brain | Pairs $W$ | Max Hub Deg | Critical Load $D_{\text{crit}}\;[\text{bit/s}]$ | Mean Latency at $5 \times 10^{21}\;\text{bit/s}$ | Mean Latency at $1.5 \times 10^{22}\;\text{bit/s}$ | Mean Latency at $2.5 \times 10^{22}\;\text{bit/s}$ | Mean Latency at $4.0 \times 10^{22}\;\text{bit/s}$ |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Central Star (Drashner Hub-Bus)** | $18$ | **$18$** | **$1.498 \times 10^{22}$** | $18.88\;\text{ms}$ ($\rho = 0.334$) | **$\infty$ (BLOWN UP, $\rho = 1.002$)** | **$\infty$** | **$\infty$** |
+| **Balanced 4-ary Switch Tree** | $18$ | $5$ | **$1.610 \times 10^{22}$** | $7.28\;\text{ms}$ ($\rho = 0.311$) | $41.22\;\text{ms}$ ($\rho = 0.932$, choking!) | **$\infty$ (BLOWN UP)** | **$\infty$** |
+| **Bounded-Degree-4 Expander** | $38$ | **$4$** | **$3.450 \times 10^{22}$** | $8.79\;\text{ms}$ ($\rho = 0.253$) | $14.17\;\text{ms}$ ($\rho = 0.645$) | $30.41\;\text{ms}$ ($\rho = 0.855$) | **$\infty$ (BLOWN UP)** |
+| **Connectome-Matched Small-World Tract** | **$36$** | $5$ | **$5.714 \times 10^{22}$** | **$6.64\;\text{ms}$** ($\rho = 0.158$) | **$8.12\;\text{ms}$** ($\rho = 0.427$) | **$10.55\;\text{ms}$** ($\rho = 0.594$) | **$18.94\;\text{ms}$** ($\rho = 0.784$) |
 
-**Theorem 2 (Standoff-Modified Scaling & Why Stars Lose to Bounded-Degree Trees/Expanders)**:
-Because two distinct mouths at a relay switch must sit at separation $\ge 2a$, any path taking $j$ wormhole jumps traverses $\ge 2(j-1)a$ of flat space. Tiling space into $a$-cubes bounds reachable volume after length $t$ by $\exp(O(1 + t/a)) a^3$, proving the **standoff-limited optimum**:
-$$H_W(a),\; M_W(1; a) = \Theta\!\left(\max\!\left\{\frac{R}{(W + 1)^{1/3}},\; a \ln\!\left(1 + \frac{R}{a}\right)\right\}\right) \quad [\text{m}].$$
-Crucially, packing $k$ mouths into Drashner's **single central switch** forces switch-bed radius $H_{\text{switch}} \ge a(W^{1/3} - 1)$, funnels $100\%$ of inter-cluster traffic through one fabric, and creates a single point of failure:
-
-| Architecture on Moon Ball ($R = 1{,}738\;\text{km}$, $N=27$ Weiszfeld $k$-Medians Hubs, $a = 10\;\text{m}$) | Pairs $W$ | Mean Distance $[\text{km}]$ | Max Distance $[\text{km}]$ | Peak Single-Pair Traffic Share | Max Switch Degree |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **No Shortcuts (Euclidean $B_R$)** | $0$ | $1{,}804\;\text{km}$ | $3{,}454\;\text{km}$ | $0$ | $0$ |
-| **Central Star / Drashner Hub-Bus** | $26$ | $876\;\text{km}$ | $1{,}532\;\text{km}$ | $0.071$ ($100\%$ through central hub!) | **$26$** ($O(W)$) |
-| **Balanced $4$-ary Switch Tree** | $26$ | $876\;\text{km}$ | $1{,}532\;\text{km}$ | $0.375$ (root children) | **$5$** ($O(1)$) |
-| **Bounded-Degree-4 Expander Mesh** | $50$ | $876\;\text{km}$ | $1{,}532\;\text{km}$ | **$0.060$** (no root bottleneck; fault-tolerant!) | **$4$** ($O(1)$) |
+1. **Central Star saturates first ($D_{\text{crit}} = 1.50 \times 10^{22}\;\text{bit/s}$)**: Packing all $18$ central mouths into hub `0` throttles per-mouth power by hub `0`'s thermal cap and funnels $100\%$ of non-hub traffic through one cavity.
+2. **4-ary Tree saturates second ($D_{\text{crit}} = 1.61 \times 10^{22}\;\text{bit/s}$)**: Although hub degree is $\le 5$, its root-child throats carry heavy cross-hemisphere / descending bisection load and spike to $41.2\;\text{ms}$ at $1.5 \times 10^{22}\;\text{bit/s}$ before diverging.
+3. **Connectome-Matched Small-World Tract beats even the generic Degree-4 Expander ($3.81\times$ Star capacity, $1.66\times$ Expander capacity with 2 fewer wormholes!)**: Allocating bounded-degree shortcuts and throat mass directly along empirical `MaleCNS` tracts (`OL_L <-> CB_L`, `OL_R <-> CB_R`, bilateral commissures, and cervical descending/ascending tracts) eliminates multi-hop relay amplification on heavy pathways, sustaining **$4.0 \times 10^{22}\;\text{bit/s}$ at $18.9\;\text{ms}$** where Star, Tree, and generic Expander have all collapsed to $+\infty$.
 
 ---
 
-## 3. Find 5: Complexity of Chronology-Protected Sub-CTC Wormhole Networks
+## 3. Find 5: Chronology Foliations and the Visser Back-Reaction Makespan Theorem
 
-Source: *W-Brain, Distributed Wormhole Brain* (`eg-article/48474892bdb15`, Getchell & Bowers 2007), citing Nakahara et al. (2004/2006), *"Warp-Drive Quantum Computation"*.
+### A. Reality Check on Nakahara et al. (2004) & Credit to Johnson (1977) and `nexus`
+First, `arXiv:quant-ph/0411153v2` (*"Warp-Drive Quantum Computation"*, cited in Getchell & Bowers 2007 *W-Brain*) contains **no wormholes or spacetime shortcuts**; it embeds an NMR Hamiltonian into an ancillary unitary $U(2^{n+1})$ within standard Margolus–Levitin bounds.
 
-### 1. Reality Check on Nakahara et al. (2004)
-Reading `arXiv:quant-ph/0411153v2` in full confirms it contains **no wormholes, curved metrics, or causal shortcuts**: it merely embeds an $n$-qubit liquid-state NMR Hamiltonian into a larger ancillary unitary $U(2^{n+1})$ to execute a faster pulse sequence at higher ancilla energy, obeying the standard Margolus–Levitin bound.
+Second, on a *stationary* directed graph $G = (V, E, w)$ where every simple cycle has positive net coordinate delay $W(C)/c = \sum_{e \in C} w_e \ge \delta_{\text{chron}} > 0\;[\text{s}]$, computing vertex clock offsets $\phi : V \to \mathbb{R}$ such that every edge has strictly positive retimed weight $\widetilde{w}_e = w_e + \phi(u) - \phi(v) \ge \delta_{\text{chron}} / |V| > 0$ (`verify_chronology_foliation`) is simply **Johnson's (1977) potential reweighting / Farkas' lemma**. The genuine relativistic chronology theory — proving simple-cycle reduction on **moving subluminal mouth worldlines without staticity**, refuting equal-time snapshot heuristics under Lorentz boosts, and establishing **McShane–Whitney $\kappa^*$-Lipschitz global spacelike foliation equivalence** in Lean 4 — is proved in sister repository [`nexus`](https://github.com/emberian/nexus) (`CHRONOLOGY.md`, `proofs/Chronology.lean`, `src/static_net.rs`).
 
-### 2. Formal Model and Exact Complexity Theorem for Sub-CTC Networks
-Model a relativistic/wormhole computer as a finite directed multigraph $G = (V, E)$ of $N = |V|$ processing ports, where each directed edge $e = (u \to v)$ carries coordinate time offset $w_e = \tau_{\text{gate/link}}(e) + \Delta t_{\text{wh}}(e) \in \mathbb{R}\;[\text{s}]$ ($\Delta t_{\text{wh}}(e) < 0$ represents a backward coordinate time jump across a time-shifted wormhole!).
-- Under **unrestricted Closed Timelike Curves** ($w_e$ allowing zero-delay closed loops with Deutsch self-consistency), Aaronson & Watrous (2009) proved $\text{P}_{\text{CTC}} = \text{BQP}_{\text{CTC}} = \mathbf{PSPACE}$.
-- Under **Hawking/Roman Chronology Protection** (`getchell2006` pp. 9–11), Cauchy-horizon vacuum polarization destroys any network before a closed non-positive cycle forms, enforcing a strict positive **chronology margin** $\delta_{\text{chron}} > 0\;[\text{s}]$ on every simple directed cycle $C \subset G$:
-  $$\sum_{e \in C} w_e \ge \delta_{\text{chron}} > 0 \quad [\text{s}].$$
+Once a global spacelike foliation exists with cycle chronology slack $\delta_{\text{chron}} > 0$, any spacetime computation over external window $T_{\text{ext}}$ topologically sorts into an acyclic circuit DAG of sequential hop depth $m \le |V|\lfloor T_{\text{ext}} / \delta_{\text{chron}} \rfloor$, collapsing complexity to **$\mathbf{P}$ / $\mathbf{BPP}$ / $\mathbf{BQP}$** (never Aaronson–Watrous $\mathbf{PSPACE}$). The actual physics problem of Find 5 is therefore: **how small can $\delta_{\text{chron}}^*$ physically become near a chronology horizon before semiclassical vacuum polarization or quantum gravity destroys a wormhole throat, and does an $N$-wormhole Roman ring beat a single wormhole?**
 
-**Theorem 3 (Bellman–Ford Retiming & `P` / `BQP` Collapse of Chronology-Protected Networks)**:
-1. **Strict Global Foliation**: Every chronology-protected network $(V, E, w)$ admits a polynomial-time constructible vertex clock offset $\phi : V \to \mathbb{R}$ (computed in $O(N |E|)$ Bellman–Ford relaxations on edge weights $w_e - \delta_{\text{chron}}/N$, implemented in `src/shortcuts.rs::verify_chronology_foliation`) such that under retimed local coordinates $t'(v) = t(v) + \phi(v)$, **every edge — including negative-$\Delta t$ wormholes — advances strictly forward in time**:
-   $$\widetilde{w}_e \equiv w_e + \phi(u) - \phi(v) \ge \frac{\delta_{\text{chron}}}{N} > 0 \quad \forall\, e = (u \to v) \in E.$$
-2. **Closed-Walk Depth Bound**: For any computation injected at port $u$ and read out at the *same* observer port $u$ after external elapsed time $T_{\text{ext}}\;[\text{s}]$ (or at port $v$ where a physical return path $v \leadsto u$ of delay $r\;[\text{s}]$ exists), $\phi(u)$ telescopes and the maximum sequential causal hop depth $m$ satisfies:
-   $$m \le N \left\lfloor \frac{T_{\text{ext}}}{\delta_{\text{chron}}} \right\rfloor \quad \text{(same-port)}, \qquad m + m_{\text{return}} \le N \left\lfloor \frac{T_{\text{ext}} + r}{\delta_{\text{chron}}} \right\rfloor \quad \text{(two-port)}.$$
-3. **Exact Complexity Classes**: For polynomial-time uniform hardware families ($N, \text{gate rate}, T_{\text{ext}} \le \text{poly}(n)$) with inverse-polynomial chronology protection ($\delta_{\text{chron}}(n) \ge n^{-O(1)}$ — guaranteed physically whenever $\delta_{\text{chron}} \ge t_{\text{Planck}}$ on fixed scale!), retiming topologically sorts the spacetime history into an ordinary polynomial-size acyclic circuit DAG:
-   $$\text{CP-Net}_{\text{det}} = \mathbf{P}, \qquad \text{CP-Net}_{\text{prob}} = \mathbf{BPP}, \qquad \text{CP-Net}_{\text{quantum}} = \mathbf{BQP}.$$
-   Sub-CTC wormholes **never** grant `PSPACE` or hypercomputation; what they genuinely buy is **latency / makespan compression up to factor $\frac{2R/c}{\delta_{\text{chron}}}$** (folding a multi-light-year serial circuit into a short external wait $T_{\text{ext}} \ge \frac{m}{N}\delta_{\text{chron}}$, still bounded by Smith/Bekenstein throat bit-flux $\sum_{e \in \text{cut}} C_H(A_e, P_e)$).
+### B. Exact Derivation: Sub-Critical Back-Reaction & Optimal Roman-Ring Makespan Bound
+Consider a symmetric static **$N$-wormhole Roman ring** ($N \ge 1$) of total ambient flat-space perimeter $L_C = N \ell\;[\text{m}]$ inside a brain of outer radius $R_{\text{brain}}\;[\text{m}]$ ($\ell = L_C / N \gg r_0$), where each wormhole has spherical throat radius $r_0\;[\text{m}]$, classical exotic support mass $M_{\text{ex}}\;[\text{kg}]$, and backward coordinate time shift $-T\;[\text{s}]$ ($c T < \ell$). Let $\delta_{\text{chron}} = N(\ell/c - T) > 0\;[\text{s}]$ be the net cycle slack.
+
+1. **Invariant Closed Spacelike Geodesic Length (Visser 1992 Eq. 2.6; Visser 1997 Eq. 2)**:
+   The shortest once-around closed spacelike geodesic $\gamma$ threading all $N$ throats has invariant proper length $\sigma_{\text{chron}} = N \sigma_1$, where the per-segment synchronous proper spacing $\sigma_1 = \sqrt{\ell^2 - c^2 T^2}\;[\text{m}]$ satisfies the exact cancellation-free relation:
+   $$\delta_{\text{chron}} = \frac{N \sigma_1^2}{c\left(\ell + \sqrt{\ell^2 - \sigma_1^2}\right)} \simeq \frac{N^2 \sigma_1^2}{2 L_C c} \quad [\text{s}] \qquad (\sigma_1 \ll \ell).$$
+
+2. **Chebyshev Spherical-Throat Van Vleck Defocusing (Visser 1997 Eqs. 6–9)**:
+   At a throat surface, repeated defocusing across the $N - 1$ other spherical throats of radius $r_0$ suppresses the van Vleck determinant exactly by the Chebyshev polynomial of the second kind $U_{N-1}(\cosh\theta) = \frac{\sinh(N\theta)}{\sinh\theta}$ ($\cosh\theta = 1 + \ell/r_0$):
+   $$\Delta_\gamma(N, r_0, \ell) = \left[\frac{N}{U_{N-1}(1 + \ell/r_0)}\right]^2 \simeq N^2 \left(\frac{r_0}{2\ell}\right)^{2(N-1)} \qquad (\ell \gg r_0).$$
+   In the mouth rest frame as $\sigma_1 \to 0^+$, the renormalized Casimir stress-energy density / radial throat tension diverges as (Visser 1992 Eq. 3.23; Visser 1997 Eqs. 8–9):
+   $$|\rho_{\text{vac}}| \simeq |\tau_{\text{vac}}| = \frac{4 C_{\text{field}} \hbar c \, \Delta_\gamma \, \ell^2}{N^4 \sigma_1^6} \quad [\text{J}\,\text{m}^{-3}],$$
+   where $C_{\text{field}} > 0$ is the dimensionless conformal field-content sum.
+
+3. **Three-Layer "Defense in Depth" Survival Floor (`analyze_roman_ring_backreaction`)**:
+   For every throat in the ring to survive without collapse or horizon formation inside semiclassical GR ($\ell_P = \sqrt{\hbar G / c^3} = 1.6163 \times 10^{-35}\;\text{m}$), $\sigma_1$ must simultaneously exceed three physical barriers:
+   - **Throat Disruption Bound** (vacuum energy inside $V_{\text{throat}} = \frac{4}{3}\pi r_0^3$ below exotic support energy $|M_{\text{ex}}| c^2$, generalizing Visser 1992 Eq. 3.24):
+     $$\sigma_{1,\text{disrupt}} = \left(\frac{16\pi}{3} C_{\text{field}} \frac{\Delta_\gamma}{N^4} \frac{\ell_P^2 \ell^2 r_0^3}{G M_{\text{ex}} / c^2}\right)^{1/6} \quad [\text{m}].$$
+   - **Linearized Gravitational Back-Reaction Bound** (mouth metric perturbation $|\delta g_{tt}| \le 1$, Visser 1992 Eq. 4.6 + Visser 1997 Eq. 8):
+     $$\sigma_{1,\text{backreact}} = \left(8\pi C_{\text{field}} \frac{\Delta_\gamma}{N^4} \ell_P^2 \ell^4\right)^{1/6} \quad [\text{m}].$$
+   - **Planck Reliability Horizon** (synchronous-frame inter-mouth spacing $\ge \ell_P$, Visser 1997 p. 3):
+     $$\sigma_{1,\text{Planck}} = \ell_P \quad [\text{m}].$$
+
+**Theorem (Sub-Critical Makespan Compression & Optimal Roman-Ring Size $N^*$)**:
+*Let $\sigma_1^*(N) = \max\bigl(\sigma_{1,\text{disrupt}},\, \sigma_{1,\text{backreact}},\, \ell_P\bigr)$. Then the minimum survivable cycle chronology slack is $\delta_{\text{chron}}^*(N) = \frac{N (\sigma_1^*)^2}{c(\ell + \sqrt{\ell^2 - (\sigma_1^*)^2})}\;[\text{s}]$, bounding serial makespan compression across $B_{R_{\text{brain}}}$ by:*
+$$\mathcal{S}_{\max}(N) \equiv \frac{2 R_{\text{brain}} / c}{\delta_{\text{chron}}^*(N)} \simeq \frac{4 R_{\text{brain}} L_C}{N^2 \, \sigma_1^*(N)^2} \quad [1].$$
+*Under fixed total ring exotic mass $M_{\text{ring}} = N M_{\text{ex}}$, $\mathcal{S}_{\max}(N)$ is **strictly non-monotonic** with a sharp interior maximum at $N^* = 1 + \left\lceil \frac{2\ln(\ell/\ell_P) + \frac{1}{2}\ln(8\pi C_{\text{field}})}{\ln(2\ell / r_0)} \right\rceil$:*
+1. *For $N = 1$ ($\Delta_\gamma = 1$), gravitational back-reaction halts the ring far above the Planck scale at $\sigma_1^*(1) = (8\pi C_{\text{field}})^{1/6}\ell_P^{1/3} L_C^{2/3} \gg \ell_P$.*
+2. *For $2 \le N \le N^*$, spherical-throat defocusing $\Delta_\gamma \propto (r_0 / 2\ell)^{2(N-1)}$ crushes $\sigma_1^*(N)$ exponentially toward $\ell_P$, increasing $\mathcal{S}_{\max}(N)$ by $\sim 10^{10}$ per added wormhole!*
+3. *For $N > N^*$, $\sigma_1^*(N) = \ell_P$ is pinned at the Planck floor, so $\delta_{\text{chron}}^*(N) = \frac{N^2 \ell_P^2}{2 L_C c}$ **grows as $N^2$**, penalizing excess hops.*
+
+#### Quantitative Audit on an `S3` Moon-Brain Ring ($R_{\text{brain}} = 2{,}000\;\text{km}$, $L_C = 4{,}000\;\text{km}$, $M_{\text{ring}} = 6 \times 10^{20}\;\text{kg}$, $C_{\text{field}} = 10^{-2}$)
+
+| Ring Wormholes $N$ | Segment $\ell\;[\text{km}]$ | $\ln \Delta_\gamma$ (Exact Chebyshev) | Critical Spacing $\sigma_1^*\;[\text{m}]$ | Min Cycle Slack $\delta_{\text{chron}}^*\;[\text{s}]$ | Max Makespan Compression $\mathcal{S}_{\max}$ | Binding Physical Barrier |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **$N = 1$** (Single loop) | $4{,}000$ | $0.00$ | $5.061 \times 10^{-8}$ ($50.6\;\text{nm}$) | $1.068 \times 10^{-30}$ | $1.249 \times 10^{28}$ | `GravitationalBackReaction` |
+| **$N = 2$** (Roman pair) | $2{,}000$ | $-67.48$ | $2.623 \times 10^{-13}$ | $1.148 \times 10^{-40}$ | $1.163 \times 10^{38}$ | `GravitationalBackReaction` |
+| **$N = 4$** | $1{,}000$ | $-203.81$ | $1.409 \times 10^{-23}$ | $1.325 \times 10^{-60}$ | $1.007 \times 10^{58}$ | `GravitationalBackReaction` |
+| **$N = 6$** | $666.7$ | $-340.73$ | $1.010 \times 10^{-33}$ | $1.530 \times 10^{-80}$ | $8.719 \times 10^{77}$ | `GravitationalBackReaction` |
+| **$N^* = 7$ (Global Optimum)** | **$571.4$** | **$-409.28$** | **$1.616 \times 10^{-35}$ ($\ell_P$)** | **$5.337 \times 10^{-84}$** | **$2.500 \times 10^{81}$** | **`PlanckReliabilityHorizon`** |
+| **$N = 8$** | $500.0$ | $-477.87$ | $1.616 \times 10^{-35}$ ($\ell_P$) | $6.971 \times 10^{-84}$ | $1.914 \times 10^{81}$ | `PlanckReliabilityHorizon` ($N^2$ loss) |
+| **$N = 12$** | $333.3$ | $-752.51$ | $1.616 \times 10^{-35}$ ($\ell_P$) | $1.568 \times 10^{-83}$ | $8.507 \times 10^{80}$ | `PlanckReliabilityHorizon` ($N^2$ loss) |
+
+*(Crucially, even at $N^* = 7$, a signal looping $K$ times through a port within external wait $T_{\text{ext}}$ is additionally throttled by local gate switching $\tau_{\text{gate}} \ge \frac{h}{2 E_{\text{gate}}}$ and total Smith photon throat capacity $C_e(r_0, P_e) \cdot T_{\text{ext}}$: sub-CTC Roman rings fold **narrow-state sequential latency** across space without ever multiplying total spacetime gate-seconds or violating `BQP`!)*
