@@ -8,6 +8,7 @@ pub mod eos;
 pub mod frontier;
 pub mod oracles;
 pub mod pebble;
+pub mod phonon_gate;
 pub mod shortcuts;
 pub mod swarm;
 pub mod table;

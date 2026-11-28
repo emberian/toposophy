@@ -1,0 +1,8 @@
+# Static ends fix the axial length during surface relaxation.
+region left block INF 0.1 INF INF INF INF
+region right block 159.7 INF INF INF INF INF
+region ends union 2 left right
+group ends region ends
+group mobile subtract all ends
+fix clamp ends setforce 0 0 0
+minimize 1e-12 1e-7 3000 10000
