@@ -466,31 +466,32 @@ pub fn synthesize_consistent_hierarchy() -> Vec<MindDesignRow> {
         build("S1 Hyperturing (300 K)", 55.0, 0.125, 0.375, 300.0, Some(172.0), 1.5625e22),
         build("S2 High Transapient (329 K shell)", 4_031.0, 25.0, 15_000.0, 329.3, Some(1.0e8), 5.1e27),
         build("S3 Moon-Brain (1000 K)", 7.0e21, 2.0e6, 4.0 * PI * 4.0e12, 1000.0, None, 1.6353e45),
-        build("Sandberg Zeus (500 K diamondoid)", 1.0e25, 9.0e6, 4.0 * PI * 8.1e13, 500.0, None, 5.0e51),
+        build("Sandberg Zeus (4 K reversible diamondoid)", 1.0e25, 9.0e6, 4.0 * PI * 8.1e13, 4.0, Some(1.0e10), 1.0e47),
+        build("Sandberg Uranos (395 K 1 AU Dyson)", 1.7e26, 1.496e11, 4.0 * PI * 1.496e11_f64.powi(2), 395.0, Some(3.0e25), 1.0e52),
         build("S4a Concentrated J-Brain (1000 K)", 1.90e27, 7.0e7, 4.0 * PI * 4.9e15, 1000.0, None, 4.88e49),
         build(
             "S4b Matrioshka Micronode (300 K swarm)",
             1.90e27,
-            5.0e9,
-            4.0 * PI * 2.5e19,
+            1.32e10,
+            4.0 * PI * 1.32e10_f64.powi(2),
             300.0,
             Some(1.0e24),
             1.0e52,
         ),
         build(
-            "S5 Matrioshka Hypernode / Uranos (50 K outer)",
+            "S5 Matrioshka Hypernode (50 K Kuiper shell)",
             2.76e28,
-            3.0e11,
-            4.0 * PI * 9.0e22,
+            9.30e12,
+            4.0 * PI * 9.30e12_f64.powi(2),
             50.0,
             Some(3.828e26),
             1.38e54,
         ),
         build(
-            "S6a 711-Star Cluster Brain (10 K outer)",
+            "S6a 711-Star Cluster Brain (10 K Oort shells)",
             711.0 * 2.76e28,
             15.0 * 9.46073e15,
-            711.0 * 4.0 * PI * 9.0e24,
+            711.0 * 4.0 * PI * 2.33e14_f64.powi(2),
             10.0,
             Some(711.0 * 3.828e26),
             9.8e56,
@@ -543,5 +544,28 @@ mod tests {
         for design in synthesize_consistent_hierarchy() {
             design.check_all_bounds().unwrap();
         }
+
+        // Sandberg (1999) Appendix 10.3 "Chronos": M = 5e35 kg compressed into R = 100 km (1e5 m)
+        // has Schwarzschild radius R_s = 7.426e8 m (742,600 km), so check_all_bounds catches collapse!
+        let chronos_canon = MindDesignRow {
+            name: "Sandberg Chronos (canon 5e35 kg @ 100 km)",
+            mass_kg: Qty::new(5.0e35, Dim::KILOGRAM),
+            radius_m: Qty::new(1.0e5, Dim::METER),
+            radiator_area_m2: Qty::scalar(4.0 * PI) * Qty::new(1.0e10, Dim::AREA),
+            radiator_temp_k: Qty::new(1.0e9, Dim::KELVIN),
+            power_w: Qty::new(1.0e39, Dim::POWER),
+            max_irreversible_ops_s: Qty::new(7.0e53, Dim::OP_RATE),
+            max_reversible_ops_s: Qty::new(1.0e85, Dim::OP_RATE),
+            storage_bits: Qty::new(5.0e61, Dim::BIT),
+            photon_egress_bits_s: Qty::new(9.3e53, Dim::BIT_RATE),
+            backup_time_s: Qty::new(5.4e7, Dim::SECOND),
+            no_shortcut_rtt_s: Qty::new(6.67e-4, Dim::SECOND),
+        };
+        assert!(
+            chronos_canon
+                .check_all_bounds()
+                .unwrap_err()
+                .contains("Schwarzschild")
+        );
     }
 }
